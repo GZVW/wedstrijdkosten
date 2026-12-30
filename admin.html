@@ -7,7 +7,7 @@
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0c2f55">
 <link rel="stylesheet" href="style.css">
-<style>#waarschuwing:not([hidden])~section .kaart{margin-top:0}.box label.vink{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:.95rem;color:var(--text)}.vink input{width:20px;height:20px;flex:none;padding:0}.status.bh{background:#0c2f55;border-color:#0c2f55;color:#fff}.small{flex-wrap:wrap}</style>
+<style>#waarschuwing:not([hidden])~section .kaart{margin-top:0}.box label.vink{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:.95rem;color:var(--text)}.vink input{width:20px;height:20px;flex:none;padding:0}.status.bh{background:#0c2f55;border-color:#0c2f55;color:#fff}.small{flex-wrap:wrap}#aanvragen:not([hidden])~form.kaart{margin-top:0}.aanvraag{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}.aanvraag .let{margin:10px 0 0;padding:9px 12px;font-size:.88rem}#aanvragen summary{cursor:pointer;margin-top:14px;color:var(--muted)}</style>
 </head>
 <body>
 <header><h1 id="titel">Beheer</h1><a href="/">← Home</a></header>
@@ -46,6 +46,7 @@
     </section>
 
     <section id="t-personen" hidden>
+      <div id="aanvragen" class="box kaart" hidden></div>
       <form class="box kaart" id="pForm">
         <strong id="pTitel">Nieuw lid</strong>
         <label for="pNaam">Naam</label><input id="pNaam" required autocomplete="off">
@@ -63,7 +64,7 @@
 <script src="config.js"></script>
 <script src="app.js"></script>
 <script>
-let B=null,ikHoofd=null,W=[],P=[],actief=new Set(),hoe="w",keuze={w:null,p:null},stand=new Map(),wijz=new Map(),wId=null,pId=null,vraag=0;
+let A=[],B=null,ikHoofd=null,W=[],P=[],actief=new Set(),hoe="w",keuze={w:null,p:null},stand=new Map(),wijz=new Map(),wId=null,pId=null,vraag=0;
 // Drie losse vensters: admin.html?v=personen, ?v=wedstrijden en ?v=bedragen
 const VENSTERS={personen:"Leden",wedstrijden:"Wedstrijden",bedragen:"Bedragen"};
 const gevraagd=new URLSearchParams(location.search).get("v")||location.hash.slice(1),venster=VENSTERS[gevraagd]?gevraagd:"bedragen";
@@ -120,6 +121,7 @@ async function laadBasis(){
     B=b.error?null:new Set(b.data.map(x=>x.persoon_id));
     ikHoofd=h.data===true?s.data.session?.user.email.toLowerCase():null;
     $("pBeheerVeld").hidden=!B||!!pId;
+    const a=await sb.rpc("hm_aanvragen_lijst");A=a.error?[]:a.data;toonA();
   }
   if(!W.some(x=>x.id===keuze.w))keuze.w=W[0]?.id??null;
   if(!P.some(x=>x.id===keuze.p))keuze.p=P[0]?.id??null;
@@ -214,6 +216,29 @@ async function zetBeheer(id,aan){
   const t=sb.from("hm_beheerders"),{error}=await (aan?t.insert({persoon_id:id}):t.delete().eq("persoon_id",id));
   return error;
 }
+// Aanvragen: iemand maakte zelf een account en wacht op goedkeuring
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+function toonA(){
+  const wacht=A.filter(a=>!a.afgewezen),af=A.filter(a=>a.afgewezen),vrij=P.filter(p=>!p.email);
+  const kaart=a=>{
+    const zelfde=vrij.find(p=>norm(p.naam)===norm(a.naam)),bezet=!zelfde&&P.find(p=>p.email&&norm(p.naam)===norm(a.naam));
+    return `<div class="aanvraag" data-u="${a.user_id}"><div class="what">${esc(a.naam)}</div><div class="who">${esc(a.email)}, ${datumNL(new Date(a.gevraagd).toLocaleDateString("sv"))}</div>
+      ${bezet?`<div class="let">Er is al een lid ${esc(bezet.naam)} met een ander mailadres (${esc(bezet.email)}). Controleer of dit klopt.</div>`:""}
+      <label>Koppelen aan</label><select aria-label="Koppelen aan">${vrij.map(p=>`<option value="${p.id}" ${p===zelfde?"selected":""}>${esc(p.naam)}</option>`).join("")}<option value="" ${zelfde?"":"selected"}>Nieuw lid: ${esc(a.naam)}</option></select>
+      <div class="small"><button data-ok>Goedkeuren</button>${a.afgewezen?"":'<button class="sec" data-nee>Afwijzen</button>'}</div></div>`};
+  $("aanvragen").hidden=!A.length;
+  $("aanvragen").innerHTML=`<strong>Aanvragen (${wacht.length})</strong>${wacht.map(kaart).join("")}${af.length?`<details><summary>Afgewezen (${af.length})</summary>${af.map(kaart).join("")}</details>`:""}<div id="aMsg" role="status"></div>`;
+}
+$("aanvragen").onclick=async e=>{
+  const ok=e.target.dataset.ok!==undefined;if(!ok&&e.target.dataset.nee===undefined)return;
+  const k=e.target.closest(".aanvraag"),a=A.find(x=>x.user_id===k.dataset.u),s=k.querySelector("select"),wie=s.value?s.selectedOptions[0].text:a.naam;
+  if(ok&&s.value&&norm(wie)!==norm(a.naam)&&!confirm(`${a.naam} (${a.email}) koppelen aan ${wie}? Dit account ziet dan de kosten van ${wie}.`))return;
+  if(!ok&&!confirm(`Aanvraag van ${a.naam} afwijzen? Je kunt dit later nog terugdraaien.`))return;
+  e.target.disabled=true;
+  const {error}=await (ok?sb.rpc("hm_keur_goed",{p_user:a.user_id,p_persoon:s.value?+s.value:null}):sb.rpc("hm_wijs_af",{p_user:a.user_id}));
+  if(error){e.target.disabled=false;return meld($("aMsg"),fout(error))}
+  await laadBasis();
+};
 function toonP(){$("pLijst").innerHTML=P.map(p=>`<div class="rec"><div style="min-width:0"><div class="what">${esc(p.naam)}</div><div class="who">${p.email?esc(p.email):"Geen mailadres"}</div>
   <span class="status ${actief.has(p.email)?"aan":""}">${actief.has(p.email)?"Account actief":p.email?"Nog geen account":"Niet gekoppeld"}</span>${rol(p)}</div></div>`).join("")||'<div class="msg">Nog geen leden.</div>'}
 

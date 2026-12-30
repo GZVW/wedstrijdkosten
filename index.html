@@ -60,7 +60,7 @@ function zetModus(m){
   $("loginKnop").textContent={in:"Inloggen",nieuw:"Account aanmaken",vergeten:"Stuur herstelmail"}[m];
   $("vergeten").hidden=m!=="in";$("loginMsg").textContent="";
 }
-$("segLogin").onclick=e=>{const b=e.target.closest("button");if(b)zetModus(b.dataset.m)};
+$("segLogin").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.m==="nieuw")location.href="/?nieuw";else zetModus(b.dataset.m)}; // aanvragen gaat via het hoofdmenu
 $("vergeten").onclick=()=>zetModus("vergeten");
 
 $("loginBox").onsubmit=async e=>{
