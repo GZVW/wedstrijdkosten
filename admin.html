@@ -276,6 +276,21 @@ async function verwijder(tabel,kolom,id,naam,klaar){
   if(error)return alert(fout(error));
   klaar();laadBasis();
 }
+// Verwijdert het lid, de bedragen en het inlogaccount
+async function verwijderLid(p){
+  const {count,error:f}=await sb.from("wk_kosten").select("id",{count:"exact",head:true}).eq("persoon_id",p.id);
+  if(f)return alert(fout(f));
+  const {data:{session}}=await sb.auth.getSession();
+  const samen=p.email?P.filter(x=>x.email===p.email&&x.id!==p.id).map(x=>x.naam):[],eigen=p.email&&p.email===session?.user.email.toLowerCase();
+  const weg=[count?`${count} ${count===1?"ingevoerd bedrag":"ingevoerde bedragen"}`:"",p.email&&!samen.length&&!eigen?`het inlogaccount ${p.email}, als dat er is`:""].filter(Boolean);
+  if(!confirm(`${p.naam} definitief verwijderen?`+(weg.length?` Dit verdwijnt ook: ${weg.join(" en ")}.`:"")
+    +(samen.length?` Het inlogaccount blijft bestaan, want ${samen.join(" en ")} ${samen.length===1?"gebruikt":"gebruiken"} hetzelfde mailadres.`:eigen?" Je eigen inlogaccount blijft bestaan.":"")+" Dit kun je niet terugdraaien. Clubrecords blijven staan."))return;
+  const {data,error}=await sb.rpc("hm_verwijder_lid",{p_id:p.id});
+  if(error)return alert(error.code==="PGRST202"?"Voer eerst lid-verwijderen.sql uit in Supabase. Er is nu niets verwijderd.":fout(error));
+  resetP();await laadBasis();
+  meld($("pMsg"),`${p.naam} is verwijderd. `+{account:"Het inlogaccount ook.",gedeeld:"Het inlogaccount blijft, want een ander lid gebruikt het ook.",bewaard:"Het inlogaccount is een beheerdersaccount en blijft bestaan.",geen:"Er was geen inlogaccount."}[data],true);
+  scrollTo({top:0,behavior:"smooth"});
+}
 $("wLijst").onclick=e=>{
   const w=W.find(x=>x.id===+(e.target.dataset.edit||e.target.dataset.del));if(!w)return;
   if(e.target.dataset.del)return verwijder("wk_wedstrijden","wedstrijd_id",w.id,w.naam,resetW);
@@ -293,7 +308,7 @@ $("pLijst").onclick=async e=>{
     return laadBasis();
   }
   const p=P.find(x=>x.id===+(e.target.dataset.edit||e.target.dataset.del));if(!p)return;
-  if(e.target.dataset.del)return verwijder("wk_personen","persoon_id",p.id,p.naam,resetP);
+  if(e.target.dataset.del)return verwijderLid(p);
   pId=p.id;$("pNaam").value=p.naam;$("pEmail").value=p.email||"";
   $("pTitel").textContent="Lid bewerken";$("pAnnuleer").hidden=false;$("pBeheerVeld").hidden=true;$("pBeheer").checked=false;$("pVerberg").checked=!!p.verborgen;$("pMsg").textContent="";scrollTo({top:0,behavior:"smooth"});
 };
