@@ -74,7 +74,8 @@ async function start(){
   let ok=false;
   if(session){ok=await isAdmin();if(!ok)$("loginMsg").textContent="Dit account is geen beheerder."}
   $("loginBox").hidden=ok;$("beheer").hidden=!ok;
-  if(ok){controleer();await laadBasis();await laadBedragen()}
+  if(ok){controleer();await laadBasis();await laadBedragen();
+    const t=document.querySelector(`#tabs [data-t="${location.hash.slice(1)}"]`);if(t)t.click()} // link vanuit het hoofdmenu
 }
 $("loginBox").onsubmit=async e=>{
   e.preventDefault();$("loginMsg").textContent="";
@@ -239,5 +240,6 @@ $("pLijst").onclick=e=>{
 };
 start();
 </script>
+<script src="/menu.js"></script>
 </body>
 </html>
