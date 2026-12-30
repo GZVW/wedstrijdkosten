@@ -52,6 +52,7 @@
         <label for="pNaam">Naam</label><input id="pNaam" required autocomplete="off">
         <label for="pEmail">Mailadres</label><input id="pEmail" type="email" autocomplete="off" placeholder="mag je later invullen">
         <label id="pBeheerVeld" class="vink" hidden><input id="pBeheer" type="checkbox"> Dit lid is ook beheerder</label>
+        <label id="pVerbergVeld" class="vink" hidden><input id="pVerberg" type="checkbox"> Niet tonen in keuzelijsten</label>
         <div class="actions"><button>Opslaan</button><button type="button" class="sec" id="pAnnuleer" hidden>Annuleren</button></div>
         <div id="pMsg" role="status"></div>
       </form>
@@ -108,6 +109,8 @@ async function alles(tabel,kolommen,filter=q=>q){
     uit.push(...data);if(data.length<1000)return uit;
   }
 }
+// Pas beschikbaar als verbergen.sql is uitgevoerd
+const kanVerbergen=()=>P.some(p=>"verborgen" in p);
 async function laadBasis(){
   try{
     const [w,p,a]=await Promise.all([alles("wk_wedstrijden","*"),alles("wk_personen","*"),sb.rpc("wk_accounts")]);
@@ -121,10 +124,12 @@ async function laadBasis(){
     B=b.error?null:new Set(b.data.map(x=>x.persoon_id));
     ikHoofd=h.data===true?s.data.session?.user.email.toLowerCase():null;
     $("pBeheerVeld").hidden=!B||!!pId;
+    $("pVerbergVeld").hidden=!kanVerbergen();
     const a=await sb.rpc("hm_aanvragen_lijst");A=a.error?[]:a.data;toonA();
   }
   if(!W.some(x=>x.id===keuze.w))keuze.w=W[0]?.id??null;
-  if(!P.some(x=>x.id===keuze.p))keuze.p=P[0]?.id??null;
+  const zichtbaar=P.filter(p=>!p.verborgen);
+  if(!zichtbaar.some(x=>x.id===keuze.p))keuze.p=zichtbaar[0]?.id??null;
   toonKeuze();toonW();toonP();
 }
 
@@ -142,21 +147,21 @@ $("keuze").onchange=()=>{
 };
 function toonKeuze(){
   $("keuzeLbl").textContent=hoe==="w"?"Wedstrijd":"Persoon";
-  $("keuze").innerHTML=(hoe==="w"?W.map(w=>[w.id,`${datumNL(w.datum)}: ${w.naam}`]):P.map(p=>[p.id,p.naam])).map(([i,t])=>`<option value="${i}">${esc(t)}</option>`).join("");
+  $("keuze").innerHTML=(hoe==="w"?W.map(w=>[w.id,`${datumNL(w.datum)}: ${w.naam}`]):P.filter(p=>!p.verborgen).map(p=>[p.id,p.naam])).map(([i,t])=>`<option value="${i}">${esc(t)}</option>`).join("");
   $("keuze").value=keuze[hoe]??"";
 }
 async function laadBedragen(){
   wijz.clear();stand.clear();$("bedragMsg").textContent="";
   const v=++vraag,k=keuze[hoe],kolom=hoe==="w"?"wedstrijd_id":"persoon_id",ander=hoe==="w"?"persoon_id":"wedstrijd_id";
   $("balk").hidden=true;
-  if(!W.length||!P.length){$("invoer").innerHTML=`<div class="msg">Voeg eerst ${[W.length?"":'<a href="?v=wedstrijden">een wedstrijd</a>',P.length?"":'<a href="?v=personen">een lid</a>'].filter(Boolean).join(" en ")} toe.</div>`;return}
+  if(!W.length||!P.some(p=>!p.verborgen)){$("invoer").innerHTML=`<div class="msg">Voeg eerst ${[W.length?"":'<a href="?v=wedstrijden">een wedstrijd</a>',P.some(p=>!p.verborgen)?"":'<a href="?v=personen">een lid</a>'].filter(Boolean).join(" en ")} toe.</div>`;return}
   $("invoer").innerHTML='<div class="msg">Laden...</div>';
   try{
     const r=await alles("wk_kosten","*",q=>q.eq(kolom,k));
     if(v!==vraag)return;
     r.forEach(x=>stand.set(x[ander],{b:Number(x.bedrag).toFixed(2).replace(".",","),o:x.opmerking||""}));
   }catch(e){if(v===vraag)$("invoer").innerHTML=`<div class="msg">${esc(fout(e))}</div>`;return}
-  $("invoer").innerHTML='<div class="list">'+(hoe==="w"?P.map(p=>[p.id,p.naam,""]):W.map(w=>[w.id,w.naam,datumNL(w.datum)+(w.plaats?", "+w.plaats:"")])).map(([id,n,s])=>{
+  $("invoer").innerHTML='<div class="list">'+(hoe==="w"?P.filter(p=>!p.verborgen||stand.has(p.id)).map(p=>[p.id,p.naam,""]):W.map(w=>[w.id,w.naam,datumNL(w.datum)+(w.plaats?", "+w.plaats:"")])).map(([id,n,s])=>{
     const x=stand.get(id)||{b:"",o:""};
     return `<div class="inv" data-id="${id}" data-z="${esc((n+" "+s).toLowerCase())}"><div class="naam"><div class="slag">${esc(n)}</div>${s?`<div class="wie">${esc(s)}</div>`:""}
       <button type="button" class="link" data-op ${x.o?"hidden":""}>+ opmerking</button></div>
@@ -240,7 +245,7 @@ $("aanvragen").onclick=async e=>{
   await laadBasis();
 };
 function toonP(){$("pLijst").innerHTML=P.map(p=>`<div class="rec"><div style="min-width:0"><div class="what">${esc(p.naam)}</div><div class="who">${p.email?esc(p.email):"Geen mailadres"}</div>
-  <span class="status ${actief.has(p.email)?"aan":""}">${actief.has(p.email)?"Account actief":p.email?"Nog geen account":"Niet gekoppeld"}</span>${rol(p)}</div></div>`).join("")||'<div class="msg">Nog geen leden.</div>'}
+  <span class="status ${actief.has(p.email)?"aan":""}">${actief.has(p.email)?"Account actief":p.email?"Nog geen account":"Niet gekoppeld"}</span>${p.verborgen?' <span class="status">Niet in keuzelijsten</span>':""}${rol(p)}</div></div>`).join("")||'<div class="msg">Nog geen leden.</div>'}
 
 function resetW(){wId=null;$("wForm").reset();$("wTitel").textContent="Nieuwe wedstrijd";$("wAnnuleer").hidden=true}
 function resetP(){pId=null;$("pForm").reset();$("pTitel").textContent="Nieuw lid";$("pAnnuleer").hidden=true;$("pBeheerVeld").hidden=!B}
@@ -261,7 +266,7 @@ $("pForm").onsubmit=e=>{
   const naam=$("pNaam").value.trim(),beheer=!pId&&!!B&&$("pBeheer").checked;
   if(beheer&&!email)return meld($("pMsg"),"Vul een mailadres in. Een beheerder heeft een account nodig.");
   if(beheer&&!magBeheer(naam,email,null))return;
-  bewaarRij("wk_personen",pId,{naam,email},$("pMsg"),resetP,beheer?id=>zetBeheer(id,true):null);
+  bewaarRij("wk_personen",pId,{naam,email,...(kanVerbergen()?{verborgen:$("pVerberg").checked}:{})},$("pMsg"),resetP,beheer?id=>zetBeheer(id,true):null);
 };
 async function verwijder(tabel,kolom,id,naam,klaar){
   const {count,error:f}=await sb.from("wk_kosten").select("id",{count:"exact",head:true}).eq(kolom,id);
@@ -290,7 +295,7 @@ $("pLijst").onclick=async e=>{
   const p=P.find(x=>x.id===+(e.target.dataset.edit||e.target.dataset.del));if(!p)return;
   if(e.target.dataset.del)return verwijder("wk_personen","persoon_id",p.id,p.naam,resetP);
   pId=p.id;$("pNaam").value=p.naam;$("pEmail").value=p.email||"";
-  $("pTitel").textContent="Lid bewerken";$("pAnnuleer").hidden=false;$("pBeheerVeld").hidden=true;$("pBeheer").checked=false;$("pMsg").textContent="";scrollTo({top:0,behavior:"smooth"});
+  $("pTitel").textContent="Lid bewerken";$("pAnnuleer").hidden=false;$("pBeheerVeld").hidden=true;$("pBeheer").checked=false;$("pVerberg").checked=!!p.verborgen;$("pMsg").textContent="";scrollTo({top:0,behavior:"smooth"});
 };
 start();
 </script>
