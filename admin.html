@@ -7,7 +7,7 @@
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0c2f55">
 <link rel="stylesheet" href="style.css">
-<style>#waarschuwing:not([hidden])~section .kaart{margin-top:0}</style>
+<style>#waarschuwing:not([hidden])~section .kaart{margin-top:0}.box label.vink{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:.95rem;color:var(--text)}.vink input{width:20px;height:20px;flex:none;padding:0}.status.bh{background:#0c2f55;border-color:#0c2f55;color:#fff}.small{flex-wrap:wrap}</style>
 </head>
 <body>
 <header><h1 id="titel">Beheer</h1><a href="/">← Home</a></header>
@@ -50,6 +50,7 @@
         <strong id="pTitel">Nieuw lid</strong>
         <label for="pNaam">Naam</label><input id="pNaam" required autocomplete="off">
         <label for="pEmail">Mailadres</label><input id="pEmail" type="email" autocomplete="off" placeholder="mag je later invullen">
+        <label id="pBeheerVeld" class="vink" hidden><input id="pBeheer" type="checkbox"> Dit lid is ook beheerder</label>
         <div class="actions"><button>Opslaan</button><button type="button" class="sec" id="pAnnuleer" hidden>Annuleren</button></div>
         <div id="pMsg" role="status"></div>
       </form>
@@ -62,10 +63,10 @@
 <script src="config.js"></script>
 <script src="app.js"></script>
 <script>
-let W=[],P=[],actief=new Set(),hoe="w",keuze={w:null,p:null},stand=new Map(),wijz=new Map(),wId=null,pId=null,vraag=0;
-// Drie losse vensters: admin.html#personen, #wedstrijden en #bedragen
+let B=null,ikHoofd=null,W=[],P=[],actief=new Set(),hoe="w",keuze={w:null,p:null},stand=new Map(),wijz=new Map(),wId=null,pId=null,vraag=0;
+// Drie losse vensters: admin.html?v=personen, ?v=wedstrijden en ?v=bedragen
 const VENSTERS={personen:"Leden",wedstrijden:"Wedstrijden",bedragen:"Bedragen"};
-const venster=VENSTERS[location.hash.slice(1)]?location.hash.slice(1):"bedragen";
+const gevraagd=new URLSearchParams(location.search).get("v")||location.hash.slice(1),venster=VENSTERS[gevraagd]?gevraagd:"bedragen";
 $("titel").textContent=VENSTERS[venster];document.title=VENSTERS[venster]+" GZVW";$("t-"+venster).hidden=false;
 addEventListener("hashchange",()=>location.reload());
 // Onthoudt de gekozen wedstrijd, zodat een nieuwe wedstrijd klaarstaat bij Bedragen
@@ -114,6 +115,12 @@ async function laadBasis(){
     P=p.sort((a,b)=>a.naam.localeCompare(b.naam,"nl"));
     actief=new Set(a.data);
   }catch(e){$("invoer").innerHTML=`<div class="msg">${esc(fout(e))}</div>`;return}
+  if(venster==="personen"){ // B blijft null zolang beheerders.sql niet is uitgevoerd
+    const [b,h,s]=await Promise.all([sb.from("hm_beheerders").select("persoon_id"),sb.rpc("hm_is_hoofdbeheerder"),sb.auth.getSession()]);
+    B=b.error?null:new Set(b.data.map(x=>x.persoon_id));
+    ikHoofd=h.data===true?s.data.session?.user.email.toLowerCase():null;
+    $("pBeheerVeld").hidden=!B||!!pId;
+  }
   if(!W.some(x=>x.id===keuze.w))keuze.w=W[0]?.id??null;
   if(!P.some(x=>x.id===keuze.p))keuze.p=P[0]?.id??null;
   toonKeuze();toonW();toonP();
@@ -140,7 +147,7 @@ async function laadBedragen(){
   wijz.clear();stand.clear();$("bedragMsg").textContent="";
   const v=++vraag,k=keuze[hoe],kolom=hoe==="w"?"wedstrijd_id":"persoon_id",ander=hoe==="w"?"persoon_id":"wedstrijd_id";
   $("balk").hidden=true;
-  if(!W.length||!P.length){$("invoer").innerHTML=`<div class="msg">Voeg eerst ${[W.length?"":'<a href="#wedstrijden">een wedstrijd</a>',P.length?"":'<a href="#personen">een lid</a>'].filter(Boolean).join(" en ")} toe.</div>`;return}
+  if(!W.length||!P.length){$("invoer").innerHTML=`<div class="msg">Voeg eerst ${[W.length?"":'<a href="?v=wedstrijden">een wedstrijd</a>',P.length?"":'<a href="?v=personen">een lid</a>'].filter(Boolean).join(" en ")} toe.</div>`;return}
   $("invoer").innerHTML='<div class="msg">Laden...</div>';
   try{
     const r=await alles("wk_kosten","*",q=>q.eq(kolom,k));
@@ -191,27 +198,45 @@ $("bewaar").onclick=async()=>{
 };
 
 /* ---- Wedstrijden en personen ---- */
-const knoppen=id=>`<div class="small"><button class="sec" data-edit="${id}">Bewerken</button><button class="del" data-del="${id}">Verwijderen</button></div>`;
+const knoppen=(id,extra="")=>`<div class="small">${extra}<button class="sec" data-edit="${id}">Bewerken</button><button class="del" data-del="${id}">Verwijderen</button></div>`;
 function toonW(){$("wLijst").innerHTML=W.map(w=>`<div class="rec"><div><div class="what">${esc(w.naam)}</div><div class="who">${datumNL(w.datum)}${w.plaats?", "+esc(w.plaats):""}</div>${knoppen(w.id)}</div></div>`).join("")||'<div class="msg">Nog geen wedstrijden.</div>'}
+function rol(p){
+  if(!B)return knoppen(p.id);
+  if(ikHoofd&&p.email===ikHoofd)return ` <span class="status bh">Hoofdbeheerder</span>${knoppen(p.id)}`;
+  if(B.has(p.id))return ` <span class="status bh">Beheerder</span>${knoppen(p.id,`<button class="sec" data-af="${p.id}">Beheer intrekken</button>`)}`;
+  return knoppen(p.id,p.email?`<button class="sec" data-bh="${p.id}">Maak beheerder</button>`:"");
+}
+const magBeheer=(naam,email,id)=>{
+  const samen=P.filter(x=>x.email===email&&x.id!==id).map(x=>x.naam);
+  return confirm(`${naam} beheerder maken? Een beheerder kan alle leden, wedstrijden, bedragen en records zien en wijzigen, en ook andere beheerders aanwijzen.`+(samen.length?` Dit geldt voor iedereen die inlogt met ${email}, dus ook ${samen.join(" en ")}.`:""));
+};
+async function zetBeheer(id,aan){
+  const t=sb.from("hm_beheerders"),{error}=await (aan?t.insert({persoon_id:id}):t.delete().eq("persoon_id",id));
+  return error;
+}
 function toonP(){$("pLijst").innerHTML=P.map(p=>`<div class="rec"><div style="min-width:0"><div class="what">${esc(p.naam)}</div><div class="who">${p.email?esc(p.email):"Geen mailadres"}</div>
-  <span class="status ${actief.has(p.email)?"aan":""}">${actief.has(p.email)?"Account actief":p.email?"Nog geen account":"Niet gekoppeld"}</span>${knoppen(p.id)}</div></div>`).join("")||'<div class="msg">Nog geen leden.</div>'}
+  <span class="status ${actief.has(p.email)?"aan":""}">${actief.has(p.email)?"Account actief":p.email?"Nog geen account":"Niet gekoppeld"}</span>${rol(p)}</div></div>`).join("")||'<div class="msg">Nog geen leden.</div>'}
 
 function resetW(){wId=null;$("wForm").reset();$("wTitel").textContent="Nieuwe wedstrijd";$("wAnnuleer").hidden=true}
-function resetP(){pId=null;$("pForm").reset();$("pTitel").textContent="Nieuw lid";$("pAnnuleer").hidden=true}
+function resetP(){pId=null;$("pForm").reset();$("pTitel").textContent="Nieuw lid";$("pAnnuleer").hidden=true;$("pBeheerVeld").hidden=!B}
 $("wAnnuleer").onclick=resetW;$("pAnnuleer").onclick=resetP;
 
-async function bewaarRij(tabel,id,rij,msg,klaar){
+async function bewaarRij(tabel,id,rij,msg,klaar,daarna){
   const q=sb.from(tabel),{data,error}=await (id?q.update(rij).eq("id",id):q.insert(rij)).select().single();
   if(error)return meld(msg,"Opslaan mislukt. "+fout(error));
   if(!id&&tabel==="wk_wedstrijden")onthoud(data.id); // nieuwe wedstrijd staat meteen klaar bij Bedragen
-  klaar();await laadBasis();meld(msg,"Opgeslagen.",true);
+  const f=daarna&&await daarna(data.id);
+  klaar();await laadBasis();f?meld(msg,"Het lid is opgeslagen, maar beheerder maken is mislukt. "+fout(f)):meld(msg,"Opgeslagen.",true);
 }
 $("wForm").onsubmit=e=>{e.preventDefault();bewaarRij("wk_wedstrijden",wId,{naam:$("wNaam").value.trim(),datum:$("wDatum").value,plaats:$("wPlaats").value.trim()||null},$("wMsg"),resetW)};
 $("pForm").onsubmit=e=>{
   e.preventDefault();
   const email=$("pEmail").value.trim().toLowerCase()||null,dubbel=email&&P.find(p=>p.email===email&&p.id!==pId);
   if(dubbel&&!confirm(`${email} is al gekoppeld aan ${dubbel.naam}. Wie met dit mailadres inlogt, ziet de kosten van allebei. Doorgaan?`))return;
-  bewaarRij("wk_personen",pId,{naam:$("pNaam").value.trim(),email},$("pMsg"),resetP);
+  const naam=$("pNaam").value.trim(),beheer=!pId&&!!B&&$("pBeheer").checked;
+  if(beheer&&!email)return meld($("pMsg"),"Vul een mailadres in. Een beheerder heeft een account nodig.");
+  if(beheer&&!magBeheer(naam,email,null))return;
+  bewaarRij("wk_personen",pId,{naam,email},$("pMsg"),resetP,beheer?id=>zetBeheer(id,true):null);
 };
 async function verwijder(tabel,kolom,id,naam,klaar){
   const {count,error:f}=await sb.from("wk_kosten").select("id",{count:"exact",head:true}).eq(kolom,id);
@@ -227,11 +252,20 @@ $("wLijst").onclick=e=>{
   wId=w.id;$("wNaam").value=w.naam;$("wDatum").value=w.datum;$("wPlaats").value=w.plaats||"";
   $("wTitel").textContent="Wedstrijd bewerken";$("wAnnuleer").hidden=false;$("wMsg").textContent="";scrollTo({top:0,behavior:"smooth"});
 };
-$("pLijst").onclick=e=>{
+$("pLijst").onclick=async e=>{
+  const bh=P.find(x=>x.id===+(e.target.dataset.bh||e.target.dataset.af));
+  if(bh){
+    const aan=!!e.target.dataset.bh;
+    if(aan?!magBeheer(bh.naam,bh.email,bh.id):!confirm(`Beheer intrekken voor ${bh.naam}? Het lid zelf en de ingevoerde bedragen blijven staan.`))return;
+    e.target.disabled=true;
+    const f=await zetBeheer(bh.id,aan);
+    if(f){e.target.disabled=false;return alert(fout(f))}
+    return laadBasis();
+  }
   const p=P.find(x=>x.id===+(e.target.dataset.edit||e.target.dataset.del));if(!p)return;
   if(e.target.dataset.del)return verwijder("wk_personen","persoon_id",p.id,p.naam,resetP);
   pId=p.id;$("pNaam").value=p.naam;$("pEmail").value=p.email||"";
-  $("pTitel").textContent="Lid bewerken";$("pAnnuleer").hidden=false;$("pMsg").textContent="";scrollTo({top:0,behavior:"smooth"});
+  $("pTitel").textContent="Lid bewerken";$("pAnnuleer").hidden=false;$("pBeheerVeld").hidden=true;$("pBeheer").checked=false;$("pMsg").textContent="";scrollTo({top:0,behavior:"smooth"});
 };
 start();
 </script>
