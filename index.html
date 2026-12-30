@@ -41,7 +41,6 @@
       <div class="chips" id="jaren" hidden></div>
     </section>
     <div id="lijst"></div>
-    <div class="actions" style="margin-top:22px"><button id="uitlog" class="sec">Uitloggen</button></div>
   </div>
 </main>
 <script src="supabase.js"></script>
@@ -95,7 +94,6 @@ $("wwBox").onsubmit=async e=>{
   $("ww2").value="";herstel=false;
   const {data}=await sb.auth.getSession();toon(data.session);
 };
-$("uitlog").onclick=()=>sb.auth.signOut();
 
 function toon(sessie){
   $("loginBox").hidden=!!sessie;$("wwBox").hidden=!(sessie&&herstel);$("inhoud").hidden=!sessie||herstel;

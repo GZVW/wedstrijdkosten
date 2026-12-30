@@ -60,7 +60,6 @@
       <div id="pLijst"></div>
     </section>
 
-    <div class="actions" style="margin-top:22px"><button id="uitlog" class="sec">Uitloggen</button></div>
   </div>
 </main>
 <script src="supabase.js"></script>
@@ -83,7 +82,7 @@ $("loginBox").onsubmit=async e=>{
   if(error)return meld($("loginMsg"),fout(error));
   $("ww").value="";start();
 };
-$("uitlog").onclick=async()=>{if(!magWeg())return;wijz.clear();await sb.auth.signOut();location.reload()};
+addEventListener("hm-uitloggen",e=>{if(magWeg())wijz.clear();else e.preventDefault()});
 
 // Waarschuwt als de Supabase-instellingen niet veilig of niet compleet zijn
 async function controleer(){
