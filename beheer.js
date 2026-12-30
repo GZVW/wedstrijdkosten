@@ -53,8 +53,8 @@ async function laadBasis(){
     actief=new Set(a.data);
   }catch(e){$("invoer").innerHTML=`<div class="msg">${esc(fout(e))}</div>`;return}
   if(venster==="personen"){ // B blijft null zolang beheerders.sql niet is uitgevoerd
-    const [b,h,s]=await Promise.all([sb.from("hm_beheerders").select("persoon_id"),sb.rpc("hm_is_hoofdbeheerder"),sb.auth.getSession()]);
-    B=b.error?null:new Set(b.data.map(x=>x.persoon_id));
+    const [b,h,s]=await Promise.all([sb.from("hm_beheerders").select("persoon_id,semi"),sb.rpc("hm_is_hoofdbeheerder"),sb.auth.getSession()]);
+    B=b.error?null:new Map(b.data.map(x=>[x.persoon_id,x.semi?"semi":"beheerder"])); // null zolang de query voor de rollen niet is uitgevoerd
     ikHoofd=h.data===true?s.data.session?.user.email.toLowerCase():null;
     $("pBeheerVeld").hidden=!B||!!pId;
     $("pVerbergVeld").hidden=!kanVerbergen();
@@ -143,17 +143,30 @@ function toonW(){$("wLijst").innerHTML=W.map(w=>`<div class="rec"><div><div clas
 function rol(p){
   if(!B)return knoppen(p.id);
   if(ikHoofd&&p.email===ikHoofd)return ` <span class="status bh">Hoofdbeheerder</span>${knoppen(p.id)}`;
-  if(B.has(p.id))return ` <span class="status bh">Beheerder</span>${knoppen(p.id,`<button class="sec" data-af="${p.id}">Beheer intrekken</button>`)}`;
-  return knoppen(p.id,p.email?`<button class="sec" data-bh="${p.id}">Maak beheerder</button>`:"");
+  const r=B.get(p.id)||"lid";
+  return (r==="lid"?"":` <span class="status bh">${ROL[r]}</span>`)
+    +(p.email?`<label class="rolkeuze">Rol <select data-rol="${p.id}">${Object.entries(ROL).map(([k,n])=>`<option value="${k}" ${k===r?"selected":""}>${n}</option>`).join("")}</select></label>`:"")+knoppen(p.id);
 }
-const magBeheer=(naam,email,id)=>{
+const ROL={lid:"Lid",semi:"Semi-beheerder",beheerder:"Beheerder"};
+const magBeheer=(naam,email,id,r)=>{
   const samen=P.filter(x=>x.email===email&&x.id!==id).map(x=>x.naam);
-  return confirm(`${naam} beheerder maken? Een beheerder kan alle leden, wedstrijden, bedragen en records zien en wijzigen, en ook andere beheerders aanwijzen.`+(samen.length?` Dit geldt voor iedereen die inlogt met ${email}, dus ook ${samen.join(" en ")}.`:""));
+  return confirm(`${naam} ${ROL[r].toLowerCase()} maken? `+(r==="semi"?"Op Home staan dan de eigen clubrecords en kosten én de beheerblokken.":"Op Home staan dan alleen de beheerblokken, niet de eigen clubrecords en kosten.")
+    +" Beide rollen kunnen alle leden, wedstrijden, bedragen en records zien en wijzigen, en ook andere beheerders aanwijzen."+(samen.length?` Dit geldt voor iedereen die inlogt met ${email}, dus ook ${samen.join(" en ")}.`:""));
 };
-async function zetBeheer(id,aan){
-  const t=sb.from("hm_beheerders"),{error}=await (aan?t.insert({persoon_id:id}):t.delete().eq("persoon_id",id));
+async function zetBeheer(id,r){
+  const t=sb.from("hm_beheerders"),{error}=await (r==="lid"?t.delete().eq("persoon_id",id):t.upsert({persoon_id:id,semi:r==="semi"}));
   return error;
 }
+$("pLijst").onchange=async e=>{
+  const p=P.find(x=>x.id===+e.target.dataset.rol);if(!p)return;
+  const r=e.target.value,oud=B.get(p.id)||"lid";
+  const ok=r==="lid"?confirm(`Beheer intrekken voor ${p.naam}? Het lid zelf en de ingevoerde bedragen blijven staan.`):magBeheer(p.naam,p.email,p.id,r);
+  if(!ok){e.target.value=oud;return}
+  e.target.disabled=true;
+  const f=await zetBeheer(p.id,r);
+  if(f){e.target.disabled=false;e.target.value=oud;return alert(fout(f))}
+  await laadBasis();
+};
 // Aanvragen: iemand maakte zelf een account en wacht op goedkeuring
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
 function toonA(){
@@ -196,10 +209,10 @@ $("pForm").onsubmit=e=>{
   e.preventDefault();
   const email=$("pEmail").value.trim().toLowerCase()||null,dubbel=email&&P.find(p=>p.email===email&&p.id!==pId);
   if(dubbel&&!confirm(`${email} is al gekoppeld aan ${dubbel.naam}. Wie met dit mailadres inlogt, ziet de kosten van allebei. Doorgaan?`))return;
-  const naam=$("pNaam").value.trim(),beheer=!pId&&!!B&&$("pBeheer").checked;
+  const naam=$("pNaam").value.trim(),beheer=!pId&&!!B&&$("pRol").value!=="lid"&&$("pRol").value;
   if(beheer&&!email)return meld($("pMsg"),"Vul een mailadres in. Een beheerder heeft een account nodig.");
-  if(beheer&&!magBeheer(naam,email,null))return;
-  bewaarRij("wk_personen",pId,{naam,email,...(kanVerbergen()?{verborgen:$("pVerberg").checked}:{})},$("pMsg"),resetP,beheer?id=>zetBeheer(id,true):null);
+  if(beheer&&!magBeheer(naam,email,null,beheer))return;
+  bewaarRij("wk_personen",pId,{naam,email,...(kanVerbergen()?{verborgen:$("pVerberg").checked}:{})},$("pMsg"),resetP,beheer?id=>zetBeheer(id,beheer):null);
 };
 async function verwijder(tabel,kolom,id,naam,klaar){
   const {count,error:f}=await sb.from("wk_kosten").select("id",{count:"exact",head:true}).eq(kolom,id);
@@ -231,18 +244,9 @@ $("wLijst").onclick=e=>{
   $("wTitel").textContent="Wedstrijd bewerken";$("wAnnuleer").hidden=false;$("wMsg").textContent="";scrollTo({top:0,behavior:"smooth"});
 };
 $("pLijst").onclick=async e=>{
-  const bh=P.find(x=>x.id===+(e.target.dataset.bh||e.target.dataset.af));
-  if(bh){
-    const aan=!!e.target.dataset.bh;
-    if(aan?!magBeheer(bh.naam,bh.email,bh.id):!confirm(`Beheer intrekken voor ${bh.naam}? Het lid zelf en de ingevoerde bedragen blijven staan.`))return;
-    e.target.disabled=true;
-    const f=await zetBeheer(bh.id,aan);
-    if(f){e.target.disabled=false;return alert(fout(f))}
-    return laadBasis();
-  }
   const p=P.find(x=>x.id===+(e.target.dataset.edit||e.target.dataset.del));if(!p)return;
   if(e.target.dataset.del)return verwijderLid(p);
   pId=p.id;$("pNaam").value=p.naam;$("pEmail").value=p.email||"";
-  $("pTitel").textContent="Lid bewerken";$("pAnnuleer").hidden=false;$("pBeheerVeld").hidden=true;$("pBeheer").checked=false;$("pVerberg").checked=!!p.verborgen;$("pMsg").textContent="";scrollTo({top:0,behavior:"smooth"});
+  $("pTitel").textContent="Lid bewerken";$("pAnnuleer").hidden=false;$("pBeheerVeld").hidden=true;$("pRol").value="lid";$("pVerberg").checked=!!p.verborgen;$("pMsg").textContent="";scrollTo({top:0,behavior:"smooth"});
 };
 start();

@@ -9,7 +9,7 @@
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0c2f55">
 <link rel="stylesheet" href="style.css">
-<style>#waarschuwing:not([hidden])~section .kaart{margin-top:0}.box label.vink{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:.95rem;color:var(--text)}.vink input{width:20px;height:20px;flex:none;padding:0}.status.bh{background:#0c2f55;border-color:#0c2f55;color:#fff}.small{flex-wrap:wrap}#aanvragen:not([hidden])~form.kaart{margin-top:0}.aanvraag{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}.aanvraag .let{margin:10px 0 0;padding:9px 12px;font-size:.88rem}#aanvragen summary{cursor:pointer;margin-top:14px;color:var(--muted)}</style>
+<style>#waarschuwing:not([hidden])~section .kaart{margin-top:0}.box label.vink{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:.95rem;color:var(--text)}.vink input{width:20px;height:20px;flex:none;padding:0}.rolkeuze{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:.88rem;color:var(--muted)}.rolkeuze select{width:auto;padding:7px 10px}.status.bh{background:#0c2f55;border-color:#0c2f55;color:#fff}.small{flex-wrap:wrap}#aanvragen:not([hidden])~form.kaart{margin-top:0}.aanvraag{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}.aanvraag .let{margin:10px 0 0;padding:9px 12px;font-size:.88rem}#aanvragen summary{cursor:pointer;margin-top:14px;color:var(--muted)}</style>
 </head>
 <body>
 <header><h1 id="titel">Beheer</h1><a href="/">← Home</a></header>
@@ -53,7 +53,7 @@
         <strong id="pTitel">Nieuw lid</strong>
         <label for="pNaam">Naam</label><input id="pNaam" required autocomplete="off">
         <label for="pEmail">Mailadres</label><input id="pEmail" type="email" autocomplete="off" placeholder="mag je later invullen">
-        <label id="pBeheerVeld" class="vink" hidden><input id="pBeheer" type="checkbox"> Dit lid is ook beheerder</label>
+        <div id="pBeheerVeld" hidden><label for="pRol">Rol</label><select id="pRol"><option value="lid">Lid</option><option value="semi">Semi-beheerder</option><option value="beheerder">Beheerder</option></select></div>
         <label id="pVerbergVeld" class="vink" hidden><input id="pVerberg" type="checkbox"> Niet tonen in keuzelijsten</label>
         <div class="actions"><button>Opslaan</button><button type="button" class="sec" id="pAnnuleer" hidden>Annuleren</button></div>
         <div id="pMsg" role="status"></div>
@@ -66,7 +66,7 @@
 <script src="supabase.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
-<script src="beheer.js?v=1"></script>
+<script src="beheer.js?v=2"></script>
 <script src="/menu.js?v=10"></script>
 </body>
 </html>
