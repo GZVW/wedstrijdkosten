@@ -60,6 +60,7 @@ async function laadBasis(){
     $("pVerbergVeld").hidden=!kanVerbergen();
     const a=await sb.rpc("hm_aanvragen_lijst");A=a.error?[]:a.data;toonA();
   }
+  if(venster==="wedstrijden"){const {error}=await sb.from("wk_wedstrijden").select("spond_link").limit(1);$("wSpondVeld").hidden=!!error} // pas na tijden-en-spond.sql
   if(!W.some(x=>x.id===keuze.w))keuze.w=W[0]?.id??null;
   const zichtbaar=P.filter(p=>!p.verborgen);
   if(!zichtbaar.some(x=>x.id===keuze.p))keuze.p=zichtbaar[0]?.id??null;
@@ -67,6 +68,17 @@ async function laadBasis(){
 }
 
 /* ---- Bedragen ---- */
+// Deelnemers uit Spond bij de gekozen wedstrijd; blijft bewaard zolang dit tabblad open is
+let deel=new Set(),alleenDeel=false;
+function leesDeel(){
+  deel=new Set();if(hoe==="w")try{deel=new Set(JSON.parse(sessionStorage.getItem("wk-deel-"+keuze.w)||"[]"))}catch(e){}
+  alleenDeel=deel.size>0;$("spondVak").hidden=hoe!=="w";if(hoe!=="w")$("spond").hidden=true;$("deelBalk").hidden=true;
+}
+function toonDeel(){
+  $("deelBalk").hidden=!deel.size;
+  $("deelBalk").innerHTML=`${deel.size} ${deel.size===1?"deelnemer":"deelnemers"} uit Spond klaargezet.<br><button type="button" class="sec">${alleenDeel?"Toon alle leden":"Toon alleen de deelnemers"}</button>`;
+}
+$("deelBalk").onclick=e=>{if(e.target.tagName==="BUTTON"){alleenDeel=!alleenDeel;toonDeel();filter()}};
 const magWeg=()=>!wijz.size||confirm("Je hebt bedragen die nog niet zijn opgeslagen. Toch doorgaan?");
 addEventListener("beforeunload",e=>{if(wijz.size)e.preventDefault()});
 $("hoe").onclick=e=>{
@@ -86,7 +98,7 @@ function toonKeuze(){
 async function laadBedragen(){
   wijz.clear();stand.clear();$("bedragMsg").textContent="";
   const v=++vraag,k=keuze[hoe],kolom=hoe==="w"?"wedstrijd_id":"persoon_id",ander=hoe==="w"?"persoon_id":"wedstrijd_id";
-  $("balk").hidden=true;
+  $("balk").hidden=true;leesDeel();
   if(!W.length||!P.some(p=>!p.verborgen)){$("invoer").innerHTML=`<div class="msg">Voeg eerst ${[W.length?"":'<a href="?v=wedstrijden">een wedstrijd</a>',P.some(p=>!p.verborgen)?"":'<a href="?v=personen">een lid</a>'].filter(Boolean).join(" en ")} toe.</div>`;return}
   $("invoer").innerHTML='<div class="msg">Laden...</div>';
   try{
@@ -100,7 +112,7 @@ async function laadBedragen(){
       <button type="button" class="link" data-op ${x.o?"hidden":""}>+ opmerking</button></div>
       <div class="eur"><span>€</span><input data-b inputmode="decimal" enterkeyhint="next" placeholder="0,00" value="${esc(x.b)}" aria-label="Bedrag ${esc(n)}"></div>
       <input data-o class="opm" placeholder="bijv. startgeld en vervoer" value="${esc(x.o)}" aria-label="Opmerking ${esc(n)}" ${x.o?"":"hidden"}></div>`}).join("")+"</div>";
-  $("balk").hidden=false;filter();tel();
+  $("balk").hidden=false;toonDeel();filter();tel();
 }
 const leesBedrag=t=>{t=t.replace(/[€\s]/g,"");if(!t)return null;return /^\d{1,5}([.,]\d{1,2})?$/.test(t)?Number(t.replace(",",".")):NaN};
 function tel(){
@@ -108,7 +120,7 @@ function tel(){
   $("balkTot").textContent=euro(s);
   $("bewaar").disabled=!wijz.size;$("bewaar").textContent=wijz.size?`${wijz.size} ${wijz.size===1?"wijziging":"wijzigingen"} opslaan`:"Alles opgeslagen";
 }
-function filter(){const q=$("zoek").value.toLowerCase().trim();document.querySelectorAll("#invoer .inv").forEach(r=>r.hidden=!!q&&!r.dataset.z.includes(q))}
+function filter(){const q=$("zoek").value.toLowerCase().trim();document.querySelectorAll("#invoer .inv").forEach(r=>r.hidden=(!!q&&!r.dataset.z.includes(q))||(!q&&alleenDeel&&!deel.has(+r.dataset.id)&&!r.querySelector("[data-b]").value.trim()))}
 $("zoek").oninput=filter;
 $("invoer").oninput=e=>{
   const r=e.target.closest(".inv"),id=+r.dataset.id,b=r.querySelector("[data-b]").value.trim(),o=r.querySelector("[data-o]").value.trim(),x=stand.get(id)||{b:"",o:""};
@@ -139,7 +151,7 @@ $("bewaar").onclick=async()=>{
 
 /* ---- Wedstrijden en personen ---- */
 const knoppen=(id,extra="")=>`<div class="small">${extra}<button class="sec" data-edit="${id}">Bewerken</button><button class="del" data-del="${id}">Verwijderen</button></div>`;
-function toonW(){$("wLijst").innerHTML=W.map(w=>`<div class="rec"><div><div class="what">${esc(w.naam)}</div><div class="who">${datumNL(w.datum)}${w.plaats?", "+esc(w.plaats):""}</div>${knoppen(w.id)}</div></div>`).join("")||'<div class="msg">Nog geen wedstrijden.</div>'}
+function toonW(){$("wLijst").innerHTML=W.map(w=>`<div class="rec"><div><div class="what">${esc(w.naam)}</div><div class="who">${datumNL(w.datum)}${w.plaats?", "+esc(w.plaats):""}</div>${w.spond_link?'<span class="status aan">Spond-link</span>':""}${knoppen(w.id)}</div></div>`).join("")||'<div class="msg">Nog geen wedstrijden.</div>'}
 function rol(p){
   if(!B)return knoppen(p.id);
   if(ikHoofd&&p.email===ikHoofd)return ` <span class="status bh">Hoofdbeheerder</span>${knoppen(p.id)}`;
@@ -204,7 +216,10 @@ async function bewaarRij(tabel,id,rij,msg,klaar,daarna){
   const f=daarna&&await daarna(data.id);
   klaar();await laadBasis();f?meld(msg,"Het lid is opgeslagen, maar beheerder maken is mislukt. "+fout(f)):meld(msg,"Opgeslagen.",true);
 }
-$("wForm").onsubmit=e=>{e.preventDefault();bewaarRij("wk_wedstrijden",wId,{naam:$("wNaam").value.trim(),datum:$("wDatum").value,plaats:$("wPlaats").value.trim()||null},$("wMsg"),resetW)};
+$("wForm").onsubmit=e=>{e.preventDefault();
+  const link=$("wSpond").value.trim();
+  if(link&&!/^https:\/\/[a-z0-9.-]*spond[a-z0-9.-]*(\/|$)/i.test(link))return meld($("wMsg"),"Dit is geen link van Spond. Plak de hele link, beginnend met https://");
+  bewaarRij("wk_wedstrijden",wId,{naam:$("wNaam").value.trim(),datum:$("wDatum").value,plaats:$("wPlaats").value.trim()||null,...($("wSpondVeld").hidden?{}:{spond_link:link||null})},$("wMsg"),resetW)};
 $("pForm").onsubmit=e=>{
   e.preventDefault();
   const email=$("pEmail").value.trim().toLowerCase()||null,dubbel=email&&P.find(p=>p.email===email&&p.id!==pId);
@@ -240,7 +255,7 @@ async function verwijderLid(p){
 $("wLijst").onclick=e=>{
   const w=W.find(x=>x.id===+(e.target.dataset.edit||e.target.dataset.del));if(!w)return;
   if(e.target.dataset.del)return verwijder("wk_wedstrijden","wedstrijd_id",w.id,w.naam,resetW);
-  wId=w.id;$("wNaam").value=w.naam;$("wDatum").value=w.datum;$("wPlaats").value=w.plaats||"";
+  wId=w.id;$("wNaam").value=w.naam;$("wDatum").value=w.datum;$("wPlaats").value=w.plaats||"";$("wSpond").value=w.spond_link||"";
   $("wTitel").textContent="Wedstrijd bewerken";$("wAnnuleer").hidden=false;$("wMsg").textContent="";scrollTo({top:0,behavior:"smooth"});
 };
 $("pLijst").onclick=async e=>{
