@@ -1,6 +1,6 @@
 let R={hoofd:false,rechten:[]},F=[],ikMail="",hoofdMails=new Set(),A=[],B=null,W=[],P=[],actief=new Set(),hoe="w",keuze={w:null,p:null},stand=new Map(),wijz=new Map(),wId=null,pId=null,vraag=0;
 // Losse vensters: admin.html?v=personen, ?v=wedstrijden, ?v=bedragen en ?v=functies
-const VENSTERS={personen:"Leden",wedstrijden:"Wedstrijden",bedragen:"Bedragen",functies:"Functies"};
+const VENSTERS={personen:"Leden",wedstrijden:"Wedstrijden",bedragen:"Bedragen",functies:"Rollen en machtigingen"};
 // Welke rechten heeft dit account? Zolang functies.sql niet is uitgevoerd, mag een beheerder alles behalve functies aanpassen.
 async function haalRechten(){
   const {data,error}=await sb.rpc("hm_mijn_rechten");
@@ -8,7 +8,9 @@ async function haalRechten(){
   return {hoofd:false,eigenaar:false,functie:null,rechten:await isAdmin()?["leden","aanvragen","wedstrijden","bedragen","records","backup"]:[]};
 }
 // Uitleg uit de database zelf (P0001) is al duidelijk genoeg
-const foutOud=fout;fout=e=>e.code==="P0001"?e.message:e.code==="42501"?"Je functie heeft hier geen recht voor.":foutOud(e);
+const foutOud=fout;fout=e=>e.code==="P0001"?e.message:e.code==="42501"?"Je rol heeft hier geen recht voor.":foutOud(e);
+// Zolang rollen.sql niet is uitgevoerd: de oude lijst
+async function haalHoofden(){const r=await sb.rpc("hm_hoofdlijst");return r.error?.code==="PGRST202"?sb.rpc("hm_hoofden_lijst"):r}
 const mag=r=>R.hoofd||R.rechten.includes(r);
 const magVenster=()=>venster==="functies"?R.hoofd:venster==="personen"?mag("leden")||mag("aanvragen"):mag(venster);
 const gevraagd=new URLSearchParams(location.search).get("v")||location.hash.slice(1),venster=VENSTERS[gevraagd]?gevraagd:"bedragen";
@@ -71,10 +73,10 @@ async function laadBasis(){
     actief=new Set(a.data);
   }catch(e){$("invoer").innerHTML=`<div class="msg">${esc(fout(e))}</div>`;return}
   if(venster==="personen"){ // B blijft null zolang functies.sql niet is uitgevoerd
-    const [b,f,h]=await Promise.all([sb.from("hm_beheerders").select("persoon_id,functie_id"),sb.from("hm_functies").select("*").order("id"),R.hoofd?sb.rpc("hm_hoofden_lijst"):{data:[]}]);
+    const [b,f,h]=await Promise.all([sb.from("hm_beheerders").select("persoon_id,functie_id"),sb.from("hm_functies").select("*").order("id"),R.hoofd?haalHoofden():{data:[]}]);
     B=b.error||f.error?null:new Map(b.data.map(x=>[x.persoon_id,x.functie_id]));F=f.data||[];
     hoofdMails=new Set((h.data||[]).map(x=>x.email));if(R.hoofd)hoofdMails.add(ikMail);
-    $("pRol").innerHTML='<option value="">Gewoon lid</option>'+F.map(x=>`<option value="${x.id}">${esc(x.naam)}</option>`).join("");
+    $("pRol").innerHTML=`<option value="">${esc(lidNaam())}</option>`+rollen().map(x=>`<option value="${x.id}">${esc(x.naam)}</option>`).join("");
     $("pBeheerVeld").hidden=!B||!R.hoofd||!!pId;
     $("pVerbergVeld").hidden=!kanVerbergen();
     $("pForm").hidden=$("srVak").hidden=!mag("leden");
@@ -172,19 +174,21 @@ $("bewaar").onclick=async()=>{
 /* ---- Wedstrijden en personen ---- */
 const knoppen=(id,extra="")=>`<div class="small">${extra}<button class="sec" data-edit="${id}">Bewerken</button><button class="del" data-del="${id}">Verwijderen</button></div>`;
 function toonW(){$("wLijst").innerHTML=W.map(w=>`<div class="rec"><div><div class="what">${esc(w.naam)}</div><div class="who">${datumNL(w.datum)}${w.plaats?", "+esc(w.plaats):""}</div>${w.spond_link?'<span class="status aan">Spond-link</span>':""}${knoppen(w.id)}</div></div>`).join("")||'<div class="msg">Nog geen wedstrijden.</div>'}
-const naamF=id=>F.find(f=>f.id===id)?.naam||"Functie";
+const naamF=id=>F.find(f=>f.id===id)?.naam||"Rol";
+// De rol Leden is voor iedereen zonder andere rol en wordt niet per persoon bewaard
+const lidNaam=()=>F.find(f=>f.standaard==="lid")?.naam||"Lid",rollen=()=>F.filter(f=>f.standaard!=="lid");
 function rol(p){
   const k=mag("leden")?knoppen(p.id):"";
   if(!B)return k;
   if(p.email&&hoofdMails.has(p.email))return ` <span class="status bh">Hoofdbeheerder</span>${k}`;
   const r=B.get(p.id);
   return (r?` <span class="status bh">${esc(naamF(r))}</span>`:"")
-    +(R.hoofd&&p.email?`<label class="rolkeuze">Functie <select data-rol="${p.id}"><option value="">Gewoon lid</option>${F.map(f=>`<option value="${f.id}" ${f.id===r?"selected":""}>${esc(f.naam)}</option>`).join("")}</select></label>`:"")+k;
+    +(R.hoofd&&p.email?`<label class="rolkeuze">Rol <select data-rol="${p.id}"><option value="">${esc(lidNaam())}</option>${rollen().map(f=>`<option value="${f.id}" ${f.id===r?"selected":""}>${esc(f.naam)}</option>`).join("")}</select></label>`:"")+k;
 }
 const RNAAM={leden:"leden beheren",aanvragen:"aanvragen goedkeuren",wedstrijden:"wedstrijden beheren",bedragen:"alle bedragen zien en wijzigen",records:"clubrecords beheren",backup:"een back-up met alle gegevens downloaden"};
 const magBeheer=(naam,email,id,f)=>{
   const samen=P.filter(x=>x.email===email&&x.id!==id).map(x=>x.naam),kan=F.find(x=>x.id===f).rechten.map(x=>RNAAM[x]).filter(Boolean);
-  return confirm(`${naam} de functie ${naamF(f)} geven? `+(kan.length?`${naam} kan dan: ${kan.join(", ")}.`:"Deze functie heeft nog geen rechten. Die zet je aan bij Functies.")
+  return confirm(`${naam} de rol ${naamF(f)} geven? `+(kan.length?`${naam} kan dan: ${kan.join(", ")}.`:"Deze rol heeft nog geen rechten. Die zet je aan bij Rollen en machtigingen.")
     +(samen.length?` Dit geldt voor iedereen die inlogt met ${email}, dus ook ${samen.join(" en ")}.`:""));
 };
 async function zetBeheer(id,f){
@@ -194,7 +198,7 @@ async function zetBeheer(id,f){
 $("pLijst").onchange=async e=>{
   const p=P.find(x=>x.id===+e.target.dataset.rol);if(!p)return;
   const f=+e.target.value||null,oud=B.get(p.id)||"";
-  const ok=f?magBeheer(p.naam,p.email,p.id,f):confirm(`De functie van ${p.naam} intrekken? Het lid zelf en de ingevoerde bedragen blijven staan.`);
+  const ok=f?magBeheer(p.naam,p.email,p.id,f):confirm(`${p.naam} de rol ${lidNaam()} geven? Alle beheerrechten vervallen. Het lid zelf en de ingevoerde bedragen blijven staan.`);
   if(!ok){e.target.value=oud;return}
   e.target.disabled=true;
   const fo=await zetBeheer(p.id,f);
@@ -236,7 +240,7 @@ async function bewaarRij(tabel,id,rij,msg,klaar,daarna){
   if(error)return meld(msg,"Opslaan mislukt. "+fout(error));
   if(!id&&tabel==="wk_wedstrijden")onthoud(data.id); // nieuwe wedstrijd staat meteen klaar bij Bedragen
   const f=daarna&&await daarna(data.id);
-  klaar();await laadBasis();f?meld(msg,"Het lid is opgeslagen, maar de functie geven is mislukt. "+fout(f)):meld(msg,"Opgeslagen.",true);
+  klaar();await laadBasis();f?meld(msg,"Het lid is opgeslagen, maar de rol geven is mislukt. "+fout(f)):meld(msg,"Opgeslagen.",true);
 }
 $("wForm").onsubmit=e=>{e.preventDefault();
   const link=$("wSpond").value.trim();
@@ -247,7 +251,7 @@ $("pForm").onsubmit=e=>{
   const email=$("pEmail").value.trim().toLowerCase()||null,dubbel=email&&P.find(p=>p.email===email&&p.id!==pId);
   if(dubbel&&!confirm(`${email} is al gekoppeld aan ${dubbel.naam}. Wie met dit mailadres inlogt, ziet de kosten van allebei. Doorgaan?`))return;
   const naam=$("pNaam").value.trim(),beheer=!pId&&!!B&&R.hoofd&&+$("pRol").value;
-  if(beheer&&!email)return meld($("pMsg"),"Vul een mailadres in. Wie een functie heeft, heeft een account nodig.");
+  if(beheer&&!email)return meld($("pMsg"),"Vul een mailadres in. Wie deze rol heeft, heeft een account nodig.");
   if(beheer&&!magBeheer(naam,email,null,beheer))return;
   bewaarRij("wk_personen",pId,{naam,email,...(kanVerbergen()?{verborgen:$("pVerberg").checked}:{})},$("pMsg"),resetP,beheer?id=>zetBeheer(id,beheer):null);
 };
