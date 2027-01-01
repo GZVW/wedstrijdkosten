@@ -105,7 +105,7 @@ function toonSpond(){
   $("spond").innerHTML=`<strong>Deelnemers voor ${esc(W.find(x=>x.id===keuze.w).naam)}</strong>
     ${S.kolommen.length?`<label for="sKolom">Wie doet er mee?</label><select id="sKolom"><option value="-1">Iedereen in de lijst</option>${S.kolommen.map(k=>`<option value="${k.c}">${esc(k.kop)}</option>`).join("")}</select>`:""}
     <div id="sLijst">${S.personen.map((p,i)=>`<div class="srij" data-i="${i}"><input type="checkbox" id="s${i}"><label for="s${i}" style="margin:0;color:var(--text);font-size:1rem">${esc(p.naam)} <small></small></label>
-      <select aria-label="Lid bij ${esc(p.naam)}"><option value="">Geen lid gevonden, kies zelf</option><option value="nieuw">Nieuw lid toevoegen: ${esc(p.naam)}</option>${(p.lid&&p.lid.verborgen?[p.lid,...opt]:opt).map(l=>`<option value="${l.id}">${esc(l.naam)}</option>`).join("")}</select></div>`).join("")}</div>
+      <select aria-label="Lid bij ${esc(p.naam)}"><option value="">Geen lid gevonden, kies zelf</option>${mag("leden")?`<option value="nieuw">Nieuw lid toevoegen: ${esc(p.naam)}</option>`:""}${(p.lid&&p.lid.verborgen?[p.lid,...opt]:opt).map(l=>`<option value="${l.id}">${esc(l.naam)}</option>`).join("")}</select></div>`).join("")}</div>
     <label for="sBedrag">Bedrag voor iedereen (mag leeg)</label><input id="sBedrag" inputmode="decimal" placeholder="0,00">
     <div class="actions"><button type="button" id="sKlaar"></button><button type="button" class="sec" id="sStop">Annuleren</button></div><div id="sMsg" role="status"></div>`;
   S.personen.forEach((p,i)=>rijVan(i).querySelector("select").value=p.keuze);
