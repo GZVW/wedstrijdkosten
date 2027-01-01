@@ -5,14 +5,14 @@ const VENSTERS={personen:"Leden",wedstrijden:"Wedstrijden",bedragen:"Bedragen",f
 async function haalRechten(){
   const {data,error}=await sb.rpc("hm_mijn_rechten");
   if(!error)return data;
-  return {hoofd:false,eigenaar:false,functie:null,rechten:await isAdmin()?["leden","aanvragen","wedstrijden","bedragen","records","backup"]:[]};
+  return {hoofd:false,eigenaar:false,functie:null,rechten:await isAdmin()?["leden","leden_mail","leden_weg","tijden","aanvragen","wedstrijden","bedragen","records","backup"]:[]};
 }
 // Uitleg uit de database zelf (P0001) is al duidelijk genoeg
 const foutOud=fout;fout=e=>e.code==="P0001"?e.message:e.code==="42501"?"Je rol heeft hier geen recht voor.":foutOud(e);
 // Zolang rollen.sql niet is uitgevoerd: de oude lijst
 async function haalHoofden(){const r=await sb.rpc("hm_hoofdlijst");return r.error?.code==="PGRST202"?sb.rpc("hm_hoofden_lijst"):r}
-const mag=r=>R.hoofd||R.rechten.includes(r);
-const magVenster=()=>venster==="functies"?mag("rollen"):venster==="personen"?mag("leden")||mag("aanvragen")||mag("toekennen"):mag(venster);
+const mag=r=>R.hoofd||R.rechten.includes(r)||(r==="bedragen_zien"&&R.rechten.includes("bedragen"));
+const magVenster=()=>venster==="functies"?mag("rollen"):venster==="personen"?mag("leden")||mag("aanvragen")||mag("toekennen"):mag(venster==="bedragen"?"bedragen_zien":venster);
 // Zonder hoofdbeheerder te zijn kun je alleen uitdelen wat je zelf mag. De database controleert dit ook.
 const alleenHoofd=r=>r==="rollen"||r==="toekennen";
 const magUitdelen=f=>R.hoofd||f.rechten.every(r=>r==="gewoon"||(!alleenHoofd(r)&&mag(r)));
@@ -83,7 +83,8 @@ async function laadBasis(){
     $("pRol").innerHTML=`<option value="">${esc(lidNaam())}</option>`+rollen().filter(magUitdelen).map(x=>`<option value="${x.id}">${esc(x.naam)}</option>`).join("");
     $("pBeheerVeld").hidden=!B||!mag("toekennen")||!!pId;
     $("pVerbergVeld").hidden=!kanVerbergen();
-    $("pForm").hidden=$("srVak").hidden=!mag("leden");
+    $("pForm").hidden=!mag("leden");$("srVak").hidden=!(mag("leden")&&mag("tijden"));
+    $("pEmail").disabled=!mag("leden_mail");$("pEmail").placeholder=mag("leden_mail")?"mag je later invullen":"Je rol mag dit niet invullen";
     if(mag("aanvragen")){const a=await sb.rpc("hm_aanvragen_lijst");A=a.error?[]:a.data;toonA()}
   }
   if(venster==="wedstrijden"){const {error}=await sb.from("wk_wedstrijden").select("spond_link").limit(1);$("wSpondVeld").hidden=!!error} // pas na tijden-en-spond.sql
@@ -98,7 +99,7 @@ async function laadBasis(){
 let deel=new Set(),alleenDeel=false;
 function leesDeel(){
   deel=new Set();if(hoe==="w")try{deel=new Set(JSON.parse(sessionStorage.getItem("wk-deel-"+keuze.w)||"[]"))}catch(e){}
-  alleenDeel=deel.size>0;$("spondVak").hidden=hoe!=="w";if(hoe!=="w")$("spond").hidden=true;$("deelBalk").hidden=true;
+  alleenDeel=deel.size>0;$("spondVak").hidden=hoe!=="w"||!mag("bedragen");if(hoe!=="w")$("spond").hidden=true;$("deelBalk").hidden=true;
 }
 function toonDeel(){
   $("deelBalk").hidden=!deel.size;
@@ -138,6 +139,9 @@ async function laadBedragen(){
       <button type="button" class="link" data-op ${x.o?"hidden":""}>+ opmerking</button></div>
       <div class="eur"><span>€</span><input data-b inputmode="decimal" enterkeyhint="next" placeholder="0,00" value="${esc(x.b)}" aria-label="Bedrag ${esc(n)}"></div>
       <input data-o class="opm" placeholder="bijv. startgeld en vervoer" value="${esc(x.o)}" aria-label="Opmerking ${esc(n)}" ${x.o?"":"hidden"}></div>`}).join("")+"</div>";
+  if(!mag("bedragen")){ // alleen bekijken
+    $("invoer").querySelectorAll("input").forEach(x=>x.disabled=true);$("invoer").querySelectorAll("[data-op]").forEach(x=>x.hidden=true);$("bewaar").hidden=true;
+  }
   $("balk").hidden=false;toonDeel();filter();tel();
 }
 const leesBedrag=t=>{t=t.replace(/[€\s]/g,"");if(!t)return null;return /^\d{1,5}([.,]\d{1,2})?$/.test(t)?Number(t.replace(",",".")):NaN};
@@ -176,21 +180,21 @@ $("bewaar").onclick=async()=>{
 };
 
 /* ---- Wedstrijden en personen ---- */
-const knoppen=(id,extra="")=>`<div class="small">${extra}<button class="sec" data-edit="${id}">Bewerken</button><button class="del" data-del="${id}">Verwijderen</button></div>`;
+const knoppen=(id,extra="",weg=true)=>`<div class="small">${extra}<button class="sec" data-edit="${id}">Bewerken</button>${weg?`<button class="del" data-del="${id}">Verwijderen</button>`:""}</div>`;
 function toonW(){$("wLijst").innerHTML=W.map(w=>`<div class="rec"><div><div class="what">${esc(w.naam)}</div><div class="who">${datumNL(w.datum)}${w.plaats?", "+esc(w.plaats):""}</div>${w.spond_link?'<span class="status aan">Spond-link</span>':""}${knoppen(w.id)}</div></div>`).join("")||'<div class="msg">Nog geen wedstrijden.</div>'}
 const naamF=id=>F.find(f=>f.id===id)?.naam||"Rol";
 // De rol Leden is voor iedereen zonder andere rol en wordt niet per persoon bewaard
 const lidNaam=()=>F.find(f=>f.standaard==="lid")?.naam||"Lid",rollen=()=>F.filter(f=>f.standaard!=="lid");
 function magRolVan(p){const f=F.find(x=>x.id===B.get(p.id));return R.hoofd||(mag("toekennen")&&p.email!==ikMail&&(!f||magUitdelen(f)))}
 function rol(p){
-  const k=mag("leden")?knoppen(p.id):"";
+  const k=mag("leden")?knoppen(p.id,"",mag("leden_weg")):"";
   if(!B)return k;
   if(p.email&&hoofdMails.has(p.email))return ` <span class="status bh">Hoofdbeheerder</span>${k}`;
   const r=B.get(p.id);
   return (r?` <span class="status bh">${esc(naamF(r))}</span>`:"")
     +(p.email&&magRolVan(p)?`<label class="rolkeuze">Rol <select data-rol="${p.id}"><option value="">${esc(lidNaam())}</option>${rollen().filter(magUitdelen).map(f=>`<option value="${f.id}" ${f.id===r?"selected":""}>${esc(f.naam)}</option>`).join("")}</select></label>`:"")+k;
 }
-const RNAAM={leden:"leden beheren",aanvragen:"aanvragen goedkeuren",wedstrijden:"wedstrijden beheren",bedragen:"alle bedragen zien en wijzigen",records:"clubrecords beheren",backup:"een back-up met alle gegevens downloaden",rollen:"rollen en machtigingen aanpassen",toekennen:"leden een rol geven"};
+const RNAAM={leden:"leden toevoegen en wijzigen",leden_mail:"mailadressen koppelen",leden_weg:"leden verwijderen",tijden:"tijden uit SwimRankings inlezen",bedragen_zien:"alle bedragen bekijken",aanvragen:"aanvragen goedkeuren",wedstrijden:"wedstrijden beheren",bedragen:"alle bedragen zien en wijzigen",records:"clubrecords beheren",backup:"een back-up met alle gegevens downloaden",rollen:"rollen en machtigingen aanpassen",toekennen:"leden een rol geven"};
 const magBeheer=(naam,email,id,f)=>{
   const samen=P.filter(x=>x.email===email&&x.id!==id).map(x=>x.naam),kan=F.find(x=>x.id===f).rechten.map(x=>RNAAM[x]).filter(Boolean);
   return confirm(`${naam} de rol ${naamF(f)} geven? `+(kan.length?`${naam} kan dan: ${kan.join(", ")}.`:"Deze rol heeft nog geen rechten. Die zet je aan bij Rollen en machtigingen.")

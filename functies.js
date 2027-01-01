@@ -1,15 +1,28 @@
 // Venster Rollen en machtigingen: voor hoofdbeheerders en voor wie de machtiging Rollen beheren heeft. In de database heten rollen hm_functies.
 const RECHTEN=[
-  ["leden","Leden","Leden en mailadressen zien, toevoegen, wijzigen en verwijderen. Ook tijden uit SwimRankings inlezen."],
+  ["leden","Leden","De ledenlijst met mailadressen zien, leden toevoegen en namen wijzigen."],
+  ["leden_mail","Mailadressen koppelen","Let op: wie dit mag, kan via een mailadres ook bij de kosten van een lid."],
+  ["leden_weg","Leden verwijderen","Ook het inlogaccount verdwijnt. Dit kan niet terug."],
+  ["tijden","Tijden inlezen","De lijsten van SwimRankings inlezen bij Leden."],
   ["aanvragen","Aanvragen","Nieuwe accounts goedkeuren of afwijzen."],
   ["wedstrijden","Wedstrijden","Wedstrijden toevoegen, wijzigen en verwijderen."],
-  ["bedragen","Bedragen","De kosten van alle leden zien en wijzigen."],
+  ["bedragen_zien","Bedragen bekijken","De kosten van alle leden zien, maar niet wijzigen."],
+  ["bedragen","Bedragen wijzigen","De kosten van alle leden zien, invullen en wijzigen."],
   ["records","Clubrecords","Clubrecords toevoegen, wijzigen en verwijderen."],
   ["backup","Back-up downloaden","Let op: in een back-up staan alle gegevens van alle leden."],
   ["rollen","Rollen beheren","Rollen maken, wijzigen en verwijderen, maar alleen met machtigingen die iemand zelf heeft. Alleen een hoofdbeheerder zet dit aan."],
   ["toekennen","Rol geven aan leden","Bij Leden kiezen wie welke rol krijgt, maar alleen rollen met machtigingen die iemand zelf heeft. Ziet de ledenlijst met mailadressen. Alleen een hoofdbeheerder zet dit aan."],
   ["gewoon","Gewone blokken op Home","Ook de eigen clubrecords, kosten en tijden op Home, naast het beheer."]
 ];
+const BIJ_LEDEN=["leden_mail","leden_weg","tijden"]; // werken alleen samen met Leden
+// Zet schuifjes goed die van een ander schuifje afhangen
+function pasAan(d){
+  const s=k=>d.querySelector(`[data-r=${k}]`);if(!s("leden"))return;
+  const zet=(x,uit)=>{x.disabled=uit||x.dataset.dicht!==undefined};
+  BIJ_LEDEN.forEach(k=>{const x=s(k);if(!s("leden").checked)x.checked=false;zet(x,!s("leden").checked)});
+  const z=s("bedragen_zien");
+  if(s("bedragen").checked){z.checked=true;z.dataset.vanzelf="";zet(z,true)}else{if(z.dataset.vanzelf!==undefined){delete z.dataset.vanzelf;z.checked=false}zet(z,false)}
+}
 let H=[],uitHoofd=null; // uitHoofd blijft null zolang rollen.sql niet is uitgevoerd
 const duur=m=>m===0?"Meteen bij het verlaten van de app":"Na "+[[Math.floor(m/1440),"dag","dagen"],[Math.floor(m%1440/60),"uur","uur"],[m%60,"minuut","minuten"]].filter(x=>x[0]).map(([n,e,v])=>`${n} ${n===1?e:v}`).join(" en ")+" niet gebruiken";
 const minF=f=>f.uitlog_min??(f.standaard==="lid"?10080:30);
@@ -36,8 +49,9 @@ function toonFuncties(){
     const eigen=!R.hoofd&&mijnRol(f.id),vast=eigen||!magUitdelen(f),dicht=vast?"disabled":"";
     return `<details class="box functie" data-f="${f.id}" ${open.has(f.id)?"open":""}><summary><b>${esc(f.naam)}</b><small data-sam>${aan.length?esc(aan.join(", ")):"Nog geen rechten"}</small><small>${wie.length?esc(wie.join(", ")):"Nog niemand heeft deze rol"}</small></summary>
       ${vast?`<p class="who" style="margin:0 0 12px">${eigen?"Dit is je eigen rol.":"Deze rol heeft machtigingen die jij niet hebt."} Alleen de hoofdbeheerder kan hem aanpassen.</p>`:""}
-      ${RECHTEN.map(([k,n,u])=>`<label class="schuif"><span><b>${n}</b><small>${u}</small></span><input type="checkbox" role="switch" data-r="${k}" ${f.rechten.includes(k)?"checked":""} ${vast||!(R.hoofd||k==="gewoon"||(!alleenHoofd(k)&&mag(k)))?"disabled data-dicht":""}></label>`).join("")}
+      ${RECHTEN.map(([k,n,u])=>`<label class="schuif${BIJ_LEDEN.includes(k)?" sub":""}"><span><b>${n}</b><small>${u}</small></span><input type="checkbox" role="switch" data-r="${k}" ${f.rechten.includes(k)?"checked":""} ${vast||!(R.hoofd||k==="gewoon"||(!alleenHoofd(k)&&mag(k)))?"disabled data-dicht":""}></label>`).join("")}
       ${tijdVeld(f.id,minF(f),dicht)}<div data-msg role="status"></div>${vast?"":'<div class="small"><button type="button" class="sec" data-naam>Naam wijzigen</button><button type="button" class="del" data-weg>Rol verwijderen</button></div>'}</details>`}).join("");
+  $("fLijst").querySelectorAll("[data-f]").forEach(pasAan);
   $("fLeden").hidden=!mag("toekennen");$("hVak").hidden=!R.hoofd;if(!R.hoofd)return;
   const kan=P.filter(p=>p.email&&actief.has(p.email)&&!hoofdMail(p.email)),nieuw=H.some(h=>"eerste" in h);
   // Zolang rollen.sql niet is uitgevoerd, staat het eerste hoofdaccount niet in de lijst en zit het vast
@@ -82,11 +96,12 @@ $("fLijst").onchange=async e=>{
   }
   const k=e.target.dataset.r;if(!k)return;
   const d=e.target.closest("[data-f]"),f=F.find(x=>x.id===+d.dataset.f),msg=d.querySelector("[data-msg]"),aan=e.target.checked,n=RECHTEN.find(x=>x[0]===k)[1];
-  const schuiven=[...d.querySelectorAll("[data-r]")],rechten=schuiven.filter(x=>x.checked).map(x=>x.dataset.r);
+  const schuiven=[...d.querySelectorAll("[data-r]")];
+  pasAan(d);const rechten=schuiven.filter(x=>x.checked&&x.dataset.vanzelf===undefined).map(x=>x.dataset.r);
   schuiven.forEach(x=>x.disabled=true);
   const fo=await wijzigFunctie(f.id,{rechten});
-  schuiven.forEach(x=>x.disabled=x.dataset.dicht!==undefined);
-  if(fo){e.target.checked=!aan;return meld(msg,fFout(fo))}
+  schuiven.forEach(x=>{x.disabled=x.dataset.dicht!==undefined;if(fo){x.checked=f.rechten.includes(x.dataset.r);delete x.dataset.vanzelf}});pasAan(d);
+  if(fo)return meld(msg,fFout(fo));
   f.rechten=rechten;d.querySelector("[data-sam]").textContent=RECHTEN.filter(([x])=>rechten.includes(x)).map(x=>x[1]).join(", ")||"Nog geen rechten";
   meld(msg,`${n} staat ${aan?"aan":"uit"}.`,true);
 };
