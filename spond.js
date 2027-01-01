@@ -16,13 +16,19 @@ async function leesXlsx(buf){
   const z=await pakUit(buf),xml=async n=>new DOMParser().parseFromString(await z.get(n)(),"application/xml"),el=(x,n)=>[...x.getElementsByTagNameNS("*",n)];
   const tekst=x=>el(x,"t").filter(t=>t.parentNode.localName!=="rPh").map(t=>t.textContent).join("");
   const ss=z.has("xl/sharedStrings.xml")?el(await xml("xl/sharedStrings.xml"),"si").map(tekst):[];
+  // Naam van elk blad, via de inhoudsopgave van het bestand
+  const namen=new Map();
+  if(z.has("xl/workbook.xml")&&z.has("xl/_rels/workbook.xml.rels")){
+    const doel=new Map(el(await xml("xl/_rels/workbook.xml.rels"),"Relationship").map(r=>[r.getAttribute("Id"),r.getAttribute("Target").replace(/^\/?(xl\/)?/,"xl/")]));
+    el(await xml("xl/workbook.xml"),"sheet").forEach(s=>namen.set(doel.get(s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id")),s.getAttribute("name")));
+  }
   const bladen=[...z.keys()].filter(n=>/^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort((a,b)=>a.localeCompare(b,"en",{numeric:true})),uit=[];
   for(const n of bladen){
     const rijen=el(await xml(n),"row").slice(0,5000).map(r=>{const rij=[];el(r,"c").forEach((c,i)=>{
       const ref=(c.getAttribute("r")||"").match(/^[A-Z]+/),k=ref?[...ref[0]].reduce((s,l)=>s*26+l.charCodeAt(0)-64,0)-1:i,t=c.getAttribute("t"),v=el(c,"v")[0]?.textContent??"";
       if(k<300)rij[k]=(t==="s"?ss[+v]??"":t==="inlineStr"?tekst(c):t==="b"?(v==="1"?"ja":"nee"):v).trim()});
       return Array.from(rij,x=>x??"")});
-    uit.push(rijen);
+    uit.push(Object.assign(rijen,{naam:namen.get(n)||""}));
   }
   return uit;
 }
