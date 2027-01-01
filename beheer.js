@@ -12,7 +12,11 @@ const foutOud=fout;fout=e=>e.code==="P0001"?e.message:e.code==="42501"?"Je rol h
 // Zolang rollen.sql niet is uitgevoerd: de oude lijst
 async function haalHoofden(){const r=await sb.rpc("hm_hoofdlijst");return r.error?.code==="PGRST202"?sb.rpc("hm_hoofden_lijst"):r}
 const mag=r=>R.hoofd||R.rechten.includes(r);
-const magVenster=()=>venster==="functies"?R.hoofd:venster==="personen"?mag("leden")||mag("aanvragen"):mag(venster);
+const magVenster=()=>venster==="functies"?mag("rollen"):venster==="personen"?mag("leden")||mag("aanvragen")||mag("toekennen"):mag(venster);
+// Zonder hoofdbeheerder te zijn kun je alleen uitdelen wat je zelf mag. De database controleert dit ook.
+const alleenHoofd=r=>r==="rollen"||r==="toekennen";
+const magUitdelen=f=>R.hoofd||f.rechten.every(r=>r==="gewoon"||(!alleenHoofd(r)&&mag(r)));
+const mijnRol=id=>P.some(p=>p.email===ikMail&&B?.get(p.id)===id);
 const gevraagd=new URLSearchParams(location.search).get("v")||location.hash.slice(1),venster=VENSTERS[gevraagd]?gevraagd:"bedragen";
 $("titel").textContent=VENSTERS[venster];document.title=VENSTERS[venster]+" GZVW";$("t-"+venster).hidden=false;
 addEventListener("hashchange",()=>location.reload());
@@ -76,8 +80,8 @@ async function laadBasis(){
     const [b,f,h]=await Promise.all([sb.from("hm_beheerders").select("persoon_id,functie_id"),sb.from("hm_functies").select("*").order("id"),R.hoofd?haalHoofden():{data:[]}]);
     B=b.error||f.error?null:new Map(b.data.map(x=>[x.persoon_id,x.functie_id]));F=f.data||[];
     hoofdMails=new Set((h.data||[]).map(x=>x.email));if(R.hoofd)hoofdMails.add(ikMail);
-    $("pRol").innerHTML=`<option value="">${esc(lidNaam())}</option>`+rollen().map(x=>`<option value="${x.id}">${esc(x.naam)}</option>`).join("");
-    $("pBeheerVeld").hidden=!B||!R.hoofd||!!pId;
+    $("pRol").innerHTML=`<option value="">${esc(lidNaam())}</option>`+rollen().filter(magUitdelen).map(x=>`<option value="${x.id}">${esc(x.naam)}</option>`).join("");
+    $("pBeheerVeld").hidden=!B||!mag("toekennen")||!!pId;
     $("pVerbergVeld").hidden=!kanVerbergen();
     $("pForm").hidden=$("srVak").hidden=!mag("leden");
     if(mag("aanvragen")){const a=await sb.rpc("hm_aanvragen_lijst");A=a.error?[]:a.data;toonA()}
@@ -177,15 +181,16 @@ function toonW(){$("wLijst").innerHTML=W.map(w=>`<div class="rec"><div><div clas
 const naamF=id=>F.find(f=>f.id===id)?.naam||"Rol";
 // De rol Leden is voor iedereen zonder andere rol en wordt niet per persoon bewaard
 const lidNaam=()=>F.find(f=>f.standaard==="lid")?.naam||"Lid",rollen=()=>F.filter(f=>f.standaard!=="lid");
+function magRolVan(p){const f=F.find(x=>x.id===B.get(p.id));return R.hoofd||(mag("toekennen")&&p.email!==ikMail&&(!f||magUitdelen(f)))}
 function rol(p){
   const k=mag("leden")?knoppen(p.id):"";
   if(!B)return k;
   if(p.email&&hoofdMails.has(p.email))return ` <span class="status bh">Hoofdbeheerder</span>${k}`;
   const r=B.get(p.id);
   return (r?` <span class="status bh">${esc(naamF(r))}</span>`:"")
-    +(R.hoofd&&p.email?`<label class="rolkeuze">Rol <select data-rol="${p.id}"><option value="">${esc(lidNaam())}</option>${rollen().map(f=>`<option value="${f.id}" ${f.id===r?"selected":""}>${esc(f.naam)}</option>`).join("")}</select></label>`:"")+k;
+    +(p.email&&magRolVan(p)?`<label class="rolkeuze">Rol <select data-rol="${p.id}"><option value="">${esc(lidNaam())}</option>${rollen().filter(magUitdelen).map(f=>`<option value="${f.id}" ${f.id===r?"selected":""}>${esc(f.naam)}</option>`).join("")}</select></label>`:"")+k;
 }
-const RNAAM={leden:"leden beheren",aanvragen:"aanvragen goedkeuren",wedstrijden:"wedstrijden beheren",bedragen:"alle bedragen zien en wijzigen",records:"clubrecords beheren",backup:"een back-up met alle gegevens downloaden"};
+const RNAAM={leden:"leden beheren",aanvragen:"aanvragen goedkeuren",wedstrijden:"wedstrijden beheren",bedragen:"alle bedragen zien en wijzigen",records:"clubrecords beheren",backup:"een back-up met alle gegevens downloaden",rollen:"rollen en machtigingen aanpassen",toekennen:"leden een rol geven"};
 const magBeheer=(naam,email,id,f)=>{
   const samen=P.filter(x=>x.email===email&&x.id!==id).map(x=>x.naam),kan=F.find(x=>x.id===f).rechten.map(x=>RNAAM[x]).filter(Boolean);
   return confirm(`${naam} de rol ${naamF(f)} geven? `+(kan.length?`${naam} kan dan: ${kan.join(", ")}.`:"Deze rol heeft nog geen rechten. Die zet je aan bij Rollen en machtigingen.")
@@ -232,7 +237,7 @@ function toonP(){$("pLijst").innerHTML=P.map(p=>`<div class="rec"><div style="mi
   <span class="status ${actief.has(p.email)?"aan":""}">${actief.has(p.email)?"Account actief":p.email?"Nog geen account":"Niet gekoppeld"}</span>${p.verborgen?' <span class="status">Niet in keuzelijsten</span>':""}${rol(p)}</div></div>`).join("")||'<div class="msg">Nog geen leden.</div>'}
 
 function resetW(){wId=null;$("wForm").reset();$("wTitel").textContent="Nieuwe wedstrijd";$("wAnnuleer").hidden=true}
-function resetP(){pId=null;$("pForm").reset();$("pTitel").textContent="Nieuw lid";$("pAnnuleer").hidden=true;$("pBeheerVeld").hidden=!B||!R.hoofd}
+function resetP(){pId=null;$("pForm").reset();$("pTitel").textContent="Nieuw lid";$("pAnnuleer").hidden=true;$("pBeheerVeld").hidden=!B||!mag("toekennen")}
 $("wAnnuleer").onclick=resetW;$("pAnnuleer").onclick=resetP;
 
 async function bewaarRij(tabel,id,rij,msg,klaar,daarna){
@@ -250,7 +255,7 @@ $("pForm").onsubmit=e=>{
   e.preventDefault();
   const email=$("pEmail").value.trim().toLowerCase()||null,dubbel=email&&P.find(p=>p.email===email&&p.id!==pId);
   if(dubbel&&!confirm(`${email} is al gekoppeld aan ${dubbel.naam}. Wie met dit mailadres inlogt, ziet de kosten van allebei. Doorgaan?`))return;
-  const naam=$("pNaam").value.trim(),beheer=!pId&&!!B&&R.hoofd&&+$("pRol").value;
+  const naam=$("pNaam").value.trim(),beheer=!pId&&!!B&&mag("toekennen")&&+$("pRol").value;
   if(beheer&&!email)return meld($("pMsg"),"Vul een mailadres in. Wie deze rol heeft, heeft een account nodig.");
   if(beheer&&!magBeheer(naam,email,null,beheer))return;
   bewaarRij("wk_personen",pId,{naam,email,...(kanVerbergen()?{verborgen:$("pVerberg").checked}:{})},$("pMsg"),resetP,beheer?id=>zetBeheer(id,beheer):null);

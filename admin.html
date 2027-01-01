@@ -79,9 +79,9 @@
         <label for="fNaam">Naam</label><input id="fNaam" required minlength="2" maxlength="40" autocomplete="off" placeholder="bijv. Penningmeester">
         <div class="actions"><button>Toevoegen</button></div><div id="fMsg" role="status"></div>
       </form>
-      <p class="who" style="margin:0 4px 12px">Tik op een rol om de machtigingen aan of uit te zetten. Wie een rol krijgt, kies je bij <a href="?v=personen" style="color:inherit">Leden</a>.</p>
+      <p class="who" style="margin:0 4px 12px">Tik op een rol om de machtigingen aan of uit te zetten. <span id="fLeden">Wie een rol krijgt, kies je bij <a href="?v=personen" style="color:inherit">Leden</a>.</span></p>
       <div id="fLijst"></div>
-      <div class="box"><strong>Hoofdbeheerders</strong>
+      <div class="box" id="hVak"><strong>Hoofdbeheerders</strong>
         <p class="who" style="margin:6px 0 4px">Een hoofdbeheerder kan alles, ook rollen en machtigingen aanpassen en een back-up terugzetten. Er blijft altijd minstens één hoofdbeheerder over.</p>
         <div id="hLijst"></div><div id="hTijd"></div>
         <label for="hKies">Nog een hoofdbeheerder aanwijzen</label><select id="hKies"></select>
@@ -94,8 +94,8 @@
 <script src="supabase.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
-<script src="functies.js?v=3"></script>
-<script src="beheer.js?v=5"></script>
+<script src="functies.js?v=5"></script>
+<script src="beheer.js?v=7"></script>
 <script src="spond.js?v=3"></script>
 <script src="swimrankings.js?v=2"></script>
 <script src="/menu.js?v=10"></script>

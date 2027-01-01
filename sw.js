@@ -1,4 +1,4 @@
-const CACHE="wedstrijdkosten-v15";
+const CACHE="wedstrijdkosten-v17";
 const FILES=["./","index.html","pagina.js","style.css","app.js","config.js","supabase.js","manifest.json"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:"no-cache"})))));self.skipWaiting()});
 // Alleen eigen oude versies opruimen; de clubrecords-app staat op hetzelfde adres

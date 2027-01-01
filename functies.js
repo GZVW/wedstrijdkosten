@@ -1,4 +1,4 @@
-// Venster Rollen en machtigingen: alleen voor hoofdbeheerders. In de database heten rollen hm_functies.
+// Venster Rollen en machtigingen: voor hoofdbeheerders en voor wie de machtiging Rollen beheren heeft. In de database heten rollen hm_functies.
 const RECHTEN=[
   ["leden","Leden","Leden en mailadressen zien, toevoegen, wijzigen en verwijderen. Ook tijden uit SwimRankings inlezen."],
   ["aanvragen","Aanvragen","Nieuwe accounts goedkeuren of afwijzen."],
@@ -6,16 +6,18 @@ const RECHTEN=[
   ["bedragen","Bedragen","De kosten van alle leden zien en wijzigen."],
   ["records","Clubrecords","Clubrecords toevoegen, wijzigen en verwijderen."],
   ["backup","Back-up downloaden","Let op: in een back-up staan alle gegevens van alle leden."],
+  ["rollen","Rollen beheren","Rollen maken, wijzigen en verwijderen, maar alleen met machtigingen die iemand zelf heeft. Alleen een hoofdbeheerder zet dit aan."],
+  ["toekennen","Rol geven aan leden","Bij Leden kiezen wie welke rol krijgt, maar alleen rollen met machtigingen die iemand zelf heeft. Ziet de ledenlijst met mailadressen. Alleen een hoofdbeheerder zet dit aan."],
   ["gewoon","Gewone blokken op Home","Ook de eigen clubrecords, kosten en tijden op Home, naast het beheer."]
 ];
 let H=[],uitHoofd=null; // uitHoofd blijft null zolang rollen.sql niet is uitgevoerd
 const duur=m=>m===0?"Meteen bij het verlaten van de app":"Na "+[[Math.floor(m/1440),"dag","dagen"],[Math.floor(m%1440/60),"uur","uur"],[m%60,"minuut","minuten"]].filter(x=>x[0]).map(([n,e,v])=>`${n} ${n===1?e:v}`).join(" en ")+" niet gebruiken";
 const minF=f=>f.uitlog_min??(f.standaard==="lid"?10080:30);
-const tijdVeld=(id,m)=>uitHoofd===null?"":`<div class="uitlog"><label for="u${id}"><b>Automatisch uitloggen</b><small data-duur>${duur(m)}</small></label><span><input id="u${id}" data-uit type="number" inputmode="numeric" min="0" max="43200" step="1" value="${m}"> min</span></div>`;
+const tijdVeld=(id,m,dicht="")=>uitHoofd===null?"":`<div class="uitlog"><label for="u${id}"><b>Automatisch uitloggen</b><small data-duur>${duur(m)}</small></label><span><input id="u${id}" data-uit ${dicht} type="number" inputmode="numeric" min="0" max="43200" step="1" value="${m}"> min</span></div>`;
 const hoofdMail=m=>!!m&&(H.some(h=>h.email===m)||(R.eigenaar&&m===ikMail));
 async function laadFuncties(){
   try{
-    const [p,f,b,h,a]=await Promise.all([alles("wk_personen","id,naam,email"),sb.from("hm_functies").select("*").order("id"),sb.from("hm_beheerders").select("persoon_id,functie_id"),haalHoofden(),sb.rpc("wk_accounts")]);
+    const [p,f,b,h,a]=await Promise.all([alles("wk_personen","id,naam,email"),sb.from("hm_functies").select("*").order("id"),sb.from("hm_beheerders").select("persoon_id,functie_id"),R.hoofd?haalHoofden():{data:[]},sb.rpc("wk_accounts")]);
     const u=await sb.from("hm_instellingen").select("waarde").eq("sleutel","uitlog_hoofd").maybeSingle();uitHoofd=u.error?null:u.data?.waarde??30;
     for(const x of [f,b,h,a])if(x.error)throw x.error;
     P=p.sort((x,y)=>x.naam.localeCompare(y.naam,"nl"));F=f.data;B=new Map(b.data.map(x=>[x.persoon_id,x.functie_id]));H=h.data;actief=new Set(a.data);
@@ -31,9 +33,12 @@ function toonFuncties(){
         <p class="who" style="margin:0 0 12px">Deze rol heeft iedereen die geen andere rol heeft. Leden zien de clubrecords, de agenda en alleen hun eigen kosten en tijden. Beheer kun je hier niet aanzetten, want dan zou elk lid dat krijgen.</p>
         ${tijdVeld(f.id,minF(f))}<div data-msg role="status"></div><div class="small"><button type="button" class="sec" data-naam>Naam wijzigen</button></div></details>`}
     const wie=P.filter(p=>B.get(p.id)===f.id).map(p=>p.naam),aan=RECHTEN.filter(([k])=>f.rechten.includes(k)).map(([,n])=>n);
+    const eigen=!R.hoofd&&mijnRol(f.id),vast=eigen||!magUitdelen(f),dicht=vast?"disabled":"";
     return `<details class="box functie" data-f="${f.id}" ${open.has(f.id)?"open":""}><summary><b>${esc(f.naam)}</b><small data-sam>${aan.length?esc(aan.join(", ")):"Nog geen rechten"}</small><small>${wie.length?esc(wie.join(", ")):"Nog niemand heeft deze rol"}</small></summary>
-      ${RECHTEN.map(([k,n,u])=>`<label class="schuif"><span><b>${n}</b><small>${u}</small></span><input type="checkbox" role="switch" data-r="${k}" ${f.rechten.includes(k)?"checked":""}></label>`).join("")}
-      ${tijdVeld(f.id,minF(f))}<div data-msg role="status"></div><div class="small"><button type="button" class="sec" data-naam>Naam wijzigen</button><button type="button" class="del" data-weg>Rol verwijderen</button></div></details>`}).join("");
+      ${vast?`<p class="who" style="margin:0 0 12px">${eigen?"Dit is je eigen rol.":"Deze rol heeft machtigingen die jij niet hebt."} Alleen de hoofdbeheerder kan hem aanpassen.</p>`:""}
+      ${RECHTEN.map(([k,n,u])=>`<label class="schuif"><span><b>${n}</b><small>${u}</small></span><input type="checkbox" role="switch" data-r="${k}" ${f.rechten.includes(k)?"checked":""} ${vast||!(R.hoofd||k==="gewoon"||(!alleenHoofd(k)&&mag(k)))?"disabled data-dicht":""}></label>`).join("")}
+      ${tijdVeld(f.id,minF(f),dicht)}<div data-msg role="status"></div>${vast?"":'<div class="small"><button type="button" class="sec" data-naam>Naam wijzigen</button><button type="button" class="del" data-weg>Rol verwijderen</button></div>'}</details>`}).join("");
+  $("fLeden").hidden=!mag("toekennen");$("hVak").hidden=!R.hoofd;if(!R.hoofd)return;
   const kan=P.filter(p=>p.email&&actief.has(p.email)&&!hoofdMail(p.email)),nieuw=H.some(h=>"eerste" in h);
   // Zolang rollen.sql niet is uitgevoerd, staat het eerste hoofdaccount niet in de lijst en zit het vast
   $("hLijst").innerHTML=(nieuw?"":`<div class="hrij"><span><b>${R.eigenaar?"Jij":"Het eerste hoofdaccount"}</b><small>Blijft altijd hoofdbeheerder</small></span></div>`)
@@ -47,14 +52,14 @@ function toonFuncties(){
 }
 const fFout=e=>e.code==="23505"?"Er is al een rol met deze naam.":e.code==="23514"?"Een naam heeft 2 tot 40 tekens.":fout(e);
 // Zonder .select() zou een geweigerde wijziging stil mislukken
-async function wijzigFunctie(id,rij){const {data,error}=await sb.from("hm_functies").update(rij).eq("id",id).select();return error||(data.length?null:{message:"Dit mag alleen een hoofdbeheerder."})}
+async function wijzigFunctie(id,rij){const {data,error}=await sb.from("hm_functies").update(rij).eq("id",id).select();return error||(data.length?null:{message:"Je rol heeft hier geen recht voor."})}
 $("fForm").onsubmit=async e=>{
   e.preventDefault();const naam=$("fNaam").value.trim(),msg=$("fMsg");msg.textContent="";
   const {data,error}=await sb.from("hm_functies").insert({naam}).select().single();
   if(error)return meld(msg,fFout(error));
   $("fForm").reset();F.push(data);toonFuncties();
   const d=$("fLijst").querySelector(`[data-f="${data.id}"]`);d.open=true;d.scrollIntoView({behavior:"smooth",block:"center"});
-  meld(d.querySelector("[data-msg]"),"Toegevoegd. Zet nu de rechten aan en kies daarna bij Leden wie deze rol krijgt.",true);
+  meld(d.querySelector("[data-msg]"),"Toegevoegd. Zet nu de machtigingen aan."+(mag("toekennen")?" Kies daarna bij Leden wie deze rol krijgt.":""),true);
 };
 // Geeft de minuten, of null als het geen geldig aantal is
 async function zetTijd(veld,msg,oud,bewaar){
@@ -80,7 +85,7 @@ $("fLijst").onchange=async e=>{
   const schuiven=[...d.querySelectorAll("[data-r]")],rechten=schuiven.filter(x=>x.checked).map(x=>x.dataset.r);
   schuiven.forEach(x=>x.disabled=true);
   const fo=await wijzigFunctie(f.id,{rechten});
-  schuiven.forEach(x=>x.disabled=false);
+  schuiven.forEach(x=>x.disabled=x.dataset.dicht!==undefined);
   if(fo){e.target.checked=!aan;return meld(msg,fFout(fo))}
   f.rechten=rechten;d.querySelector("[data-sam]").textContent=RECHTEN.filter(([x])=>rechten.includes(x)).map(x=>x[1]).join(", ")||"Nog geen rechten";
   meld(msg,`${n} staat ${aan?"aan":"uit"}.`,true);
