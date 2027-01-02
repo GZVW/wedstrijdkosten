@@ -1,19 +1,32 @@
 // Venster Rollen en machtigingen: voor hoofdbeheerders en voor wie de machtiging Rollen beheren heeft. In de database heten rollen hm_functies.
-const RECHTEN=[
-  ["leden","Leden","De ledenlijst met mailadressen zien, leden toevoegen en namen wijzigen."],
-  ["leden_mail","Mailadressen koppelen","Let op: wie dit mag, kan via een mailadres ook bij de kosten van een lid."],
-  ["leden_weg","Leden verwijderen","Ook het inlogaccount verdwijnt. Dit kan niet terug."],
-  ["tijden","Tijden inlezen","De lijsten van SwimRankings inlezen bij Leden."],
-  ["aanvragen","Aanvragen","Nieuwe accounts goedkeuren of afwijzen."],
-  ["wedstrijden","Wedstrijden","Wedstrijden toevoegen, wijzigen en verwijderen."],
-  ["bedragen_zien","Bedragen bekijken","De kosten van alle leden zien, maar niet wijzigen."],
-  ["bedragen","Bedragen wijzigen","De kosten van alle leden zien, invullen en wijzigen."],
-  ["records","Clubrecords","Clubrecords toevoegen, wijzigen en verwijderen."],
-  ["backup","Back-up downloaden","Let op: in een back-up staan alle gegevens van alle leden."],
-  ["rollen","Rollen beheren","Rollen maken, wijzigen en verwijderen, maar alleen met machtigingen die iemand zelf heeft. Alleen een hoofdbeheerder zet dit aan."],
-  ["toekennen","Rol geven aan leden","Bij Leden kiezen wie welke rol krijgt, maar alleen rollen met machtigingen die iemand zelf heeft. Ziet de ledenlijst met mailadressen. Alleen een hoofdbeheerder zet dit aan."],
-  ["gewoon","Gewone blokken op Home","Ook de eigen clubrecords, kosten en tijden op Home, naast het beheer."]
+const GROEPEN=[
+  ["Leden",[
+    ["leden","Leden","Ledenlijst zien, leden toevoegen, namen wijzigen"],
+    ["leden_mail","Mailadressen koppelen","Let op: geeft via een omweg ook zicht op kosten"],
+    ["leden_weg","Leden verwijderen","Met inlogaccount, kan niet terug"],
+    ["tijden","Tijden inlezen","Lijsten van SwimRankings"],
+    ["aanvragen","Aanvragen","Nieuwe accounts goedkeuren of afwijzen"]]],
+  ["Wedstrijden en records",[
+    ["wedstrijden","Wedstrijden","Toevoegen, wijzigen en verwijderen"],
+    ["records","Clubrecords","Toevoegen, wijzigen en verwijderen"]]],
+  ["Bedragen",[
+    ["bedragen_zien","Bedragen bekijken","De kosten van alle leden zien"],
+    ["bedragen","Bedragen wijzigen","De kosten van alle leden invullen en wijzigen"]]],
+  ["Rollen",[
+    ["rollen","Rollen beheren","Rollen maken en wijzigen. Alleen door een hoofdbeheerder aan te zetten"],
+    ["toekennen","Rol geven aan leden","Ziet ook de ledenlijst. Alleen door een hoofdbeheerder aan te zetten"]]],
+  ["Overig",[
+    ["backup","Back-up downloaden","Let op: bevat alle gegevens van alle leden"],
+    ["gewoon","Gewone blokken op Home","Ook eigen clubrecords, kosten en tijden"]]]
 ];
+const RECHTEN=GROEPEN.flatMap(g=>g[1]);
+// Telt per groep en per rol wat aan staat
+function tel2(d){
+  const s=[...d.querySelectorAll("[data-r]")];if(!s.length)return;
+  d.querySelectorAll("[data-g]").forEach(g=>{const l=[...g.querySelectorAll("[data-r]")],n=l.filter(x=>x.checked).length,t=g.querySelector("[data-tel]");t.textContent=n===l.length?"Alles aan":n?`${n} van ${l.length} aan`:"Uit";t.classList.toggle("aan",!!n)});
+  const aan=GROEPEN.filter(([,l])=>l.some(([k])=>k!=="gewoon"&&d.querySelector(`[data-r=${k}]`).checked)).map(([n])=>n==="Overig"?"Back-up":n);
+  d.querySelector("[data-sam]").textContent=aan.length?aan.join(", "):"Nog geen machtigingen";
+}
 const BIJ_LEDEN=["leden_mail","leden_weg","tijden"]; // werken alleen samen met Leden
 // Zet schuifjes goed die van een ander schuifje afhangen
 function pasAan(d){
@@ -38,29 +51,30 @@ async function laadFuncties(){
   toonFuncties();
 }
 function toonFuncties(){
-  const open=new Set([...$("fLijst").querySelectorAll("details[open]")].map(d=>+d.dataset.f));
+  const open=new Set([...$("fLijst").querySelectorAll("details.functie[open]")].map(d=>+d.dataset.f));
   $("fLijst").innerHTML=[...F].sort((a,b)=>(a.standaard==="lid")-(b.standaard==="lid")).map(f=>{
     if(f.standaard==="lid"){
       const n=P.filter(p=>!B.has(p.id)&&!hoofdMail(p.email)).length;
-      return `<details class="box functie" data-f="${f.id}" ${open.has(f.id)?"open":""}><summary><b>${esc(f.naam)}</b><small>Clubrecords, agenda, eigen kosten en eigen tijden</small><small>${n} ${n===1?"lid":"leden"}</small></summary>
+      return `<details class="box functie" name="rol" data-f="${f.id}" ${open.has(f.id)?"open":""}><summary><b>${esc(f.naam)}</b><small>Clubrecords, agenda, eigen kosten en eigen tijden</small><small>${n} ${n===1?"lid":"leden"}</small></summary>
         <p class="who" style="margin:0 0 12px">Deze rol heeft iedereen die geen andere rol heeft. Leden zien de clubrecords, de agenda en alleen hun eigen kosten en tijden. Beheer kun je hier niet aanzetten, want dan zou elk lid dat krijgen.</p>
         ${tijdVeld(f.id,minF(f))}<div data-msg role="status"></div><div class="small"><button type="button" class="sec" data-naam>Naam wijzigen</button></div></details>`}
-    const wie=P.filter(p=>B.get(p.id)===f.id).map(p=>p.naam),aan=RECHTEN.filter(([k])=>f.rechten.includes(k)).map(([,n])=>n);
+    const wie=P.filter(p=>B.get(p.id)===f.id).map(p=>p.naam);
     const eigen=!R.hoofd&&mijnRol(f.id),vast=eigen||!magUitdelen(f),dicht=vast?"disabled":"";
-    return `<details class="box functie" data-f="${f.id}" ${open.has(f.id)?"open":""}><summary><b>${esc(f.naam)}</b><small data-sam>${aan.length?esc(aan.join(", ")):"Nog geen rechten"}</small><small>${wie.length?esc(wie.join(", ")):"Nog niemand heeft deze rol"}</small></summary>
+    return `<details class="box functie" name="rol" data-f="${f.id}" ${open.has(f.id)?"open":""}><summary><b>${esc(f.naam)}</b><small data-sam></small><small>${wie.length?esc(wie.length>3?`${wie.slice(0,3).join(", ")} en nog ${wie.length-3}`:wie.join(", ")):"Nog niemand heeft deze rol"}</small></summary>
       ${vast?`<p class="who" style="margin:0 0 12px">${eigen?"Dit is je eigen rol.":"Deze rol heeft machtigingen die jij niet hebt."} Alleen de hoofdbeheerder kan hem aanpassen.</p>`:""}
-      ${RECHTEN.map(([k,n,u])=>`<label class="schuif${BIJ_LEDEN.includes(k)?" sub":""}"><span><b>${n}</b><small>${u}</small></span><input type="checkbox" role="switch" data-r="${k}" ${f.rechten.includes(k)?"checked":""} ${vast||!(R.hoofd||k==="gewoon"||(!alleenHoofd(k)&&mag(k)))?"disabled data-dicht":""}></label>`).join("")}
+      ${GROEPEN.map(([gn,l])=>`<details class="groep" data-g><summary><b>${gn}</b><span data-tel></span></summary>${l.map(([k,n,u])=>`<label class="schuif${BIJ_LEDEN.includes(k)?" sub":""}"><span><b>${n}</b><small>${u}</small></span><input type="checkbox" role="switch" data-r="${k}" ${f.rechten.includes(k)?"checked":""} ${vast||!(R.hoofd||k==="gewoon"||(!alleenHoofd(k)&&mag(k)))?"disabled data-dicht":""}></label>`).join("")}</details>`).join("")}
       ${tijdVeld(f.id,minF(f),dicht)}<div data-msg role="status"></div>${vast?"":'<div class="small"><button type="button" class="sec" data-naam>Naam wijzigen</button><button type="button" class="del" data-weg>Rol verwijderen</button></div>'}</details>`}).join("");
-  $("fLijst").querySelectorAll("[data-f]").forEach(pasAan);
+  $("fLijst").querySelectorAll("[data-f]").forEach(d=>{pasAan(d);tel2(d)});
   $("fLeden").hidden=!mag("toekennen");$("hVak").hidden=!R.hoofd;if(!R.hoofd)return;
   const kan=P.filter(p=>p.email&&actief.has(p.email)&&!hoofdMail(p.email)),nieuw=H.some(h=>"eerste" in h);
   // Zolang rollen.sql niet is uitgevoerd, staat het eerste hoofdaccount niet in de lijst en zit het vast
-  $("hLijst").innerHTML=(nieuw?"":`<div class="hrij"><span><b>${R.eigenaar?"Jij":"Het eerste hoofdaccount"}</b><small>Blijft altijd hoofdbeheerder</small></span></div>`)
+  $("hLijst").innerHTML=(nieuw?"":`<div class="hrij"><span><b>${R.eigenaar?"Jij":"Het eerste hoofdaccount"}</b><small>Voer eerst rollen.sql uit om dit te kunnen wijzigen</small></span></div>`)
     +H.map(h=>{
-      const ik=h.email===ikMail,mag=(!nieuw||H.length>1)&&(!h.eerste||ik);
-      return `<div class="hrij"><span><b>${esc(h.naam||h.email)}${ik?" (jij)":""}</b><small>${esc(h.email)}</small>${mag?"":`<small>${H.length<2?"Enige hoofdbeheerder, kan nog niet weg":"Eerste hoofdaccount, kan alleen zichzelf verwijderen"}</small>`}</span>`
-        +(mag?`<div class="small"><button type="button" class="sec" data-h="${esc(h.user_id)}">Rol intrekken</button>${ik&&nieuw?'<button type="button" class="del" data-zelf>Account verwijderen</button>':""}</div>`:"")+"</div>"}).join("");
+      const ik=h.email===ikMail,kan=!nieuw||H.length>1;
+      return `<div class="hrij hoofd"><span><b>${esc(h.naam||h.email)}${ik?" (jij)":""}</b><small>${esc(h.email)}</small>${kan?"":"<small>Enige hoofdbeheerder. Wijs hieronder eerst een ander aan, dan kun je dit account weghalen.</small>"}</span>`
+        +(kan?`<div class="small"><button type="button" class="sec" data-h="${esc(h.user_id)}">Rol intrekken</button>${nieuw?`<button type="button" class="del" data-account="${esc(h.user_id)}">Account verwijderen</button>`:""}</div>`:"")+"</div>"}).join("");
   $("hTijd").innerHTML=tijdVeld("hoofd",uitHoofd);
+  $("hSam").textContent=H.map(h=>h.naam||h.email).join(", ");
   $("hKies").innerHTML='<option value="">Kies een lid</option>'+kan.map(p=>`<option value="${p.id}">${esc(p.naam)}</option>`).join("");
   $("hKnop").disabled=true;
 }
@@ -71,7 +85,7 @@ $("fForm").onsubmit=async e=>{
   e.preventDefault();const naam=$("fNaam").value.trim(),msg=$("fMsg");msg.textContent="";
   const {data,error}=await sb.from("hm_functies").insert({naam}).select().single();
   if(error)return meld(msg,fFout(error));
-  $("fForm").reset();F.push(data);toonFuncties();
+  $("fForm").reset();$("fNieuw").open=false;F.push(data);toonFuncties();
   const d=$("fLijst").querySelector(`[data-f="${data.id}"]`);d.open=true;d.scrollIntoView({behavior:"smooth",block:"center"});
   meld(d.querySelector("[data-msg]"),"Toegevoegd. Zet nu de machtigingen aan."+(mag("toekennen")?" Kies daarna bij Leden wie deze rol krijgt.":""),true);
 };
@@ -100,9 +114,9 @@ $("fLijst").onchange=async e=>{
   pasAan(d);const rechten=schuiven.filter(x=>x.checked&&x.dataset.vanzelf===undefined).map(x=>x.dataset.r);
   schuiven.forEach(x=>x.disabled=true);
   const fo=await wijzigFunctie(f.id,{rechten});
-  schuiven.forEach(x=>{x.disabled=x.dataset.dicht!==undefined;if(fo){x.checked=f.rechten.includes(x.dataset.r);delete x.dataset.vanzelf}});pasAan(d);
+  schuiven.forEach(x=>{x.disabled=x.dataset.dicht!==undefined;if(fo){x.checked=f.rechten.includes(x.dataset.r);delete x.dataset.vanzelf}});pasAan(d);tel2(d);
   if(fo)return meld(msg,fFout(fo));
-  f.rechten=rechten;d.querySelector("[data-sam]").textContent=RECHTEN.filter(([x])=>rechten.includes(x)).map(x=>x[1]).join(", ")||"Nog geen rechten";
+  f.rechten=rechten;
   meld(msg,`${n} staat ${aan?"aan":"uit"}.`,true);
 };
 $("fLijst").onclick=async e=>{
@@ -121,15 +135,14 @@ $("fLijst").onclick=async e=>{
 $("hKies").onchange=()=>{$("hKnop").disabled=!$("hKies").value;$("hMsg").textContent=""};
 $("hKnop").onclick=async()=>{
   const p=P.find(x=>x.id===+$("hKies").value);if(!p)return;
-  const samen=P.filter(x=>x.email===p.email&&x.id!==p.id).map(x=>x.naam);
-  if(!confirm(`${p.naam} hoofdbeheerder maken? ${p.naam} kan dan alles wat jij kunt: alle gegevens wijzigen, rechten geven en intrekken, back-ups terugzetten en andere hoofdbeheerders aanwijzen.`+(samen.length?` Dit geldt voor iedereen die inlogt met ${p.email}, dus ook ${samen.join(" en ")}.`:"")))return;
+  if(!hoofdVraag(p))return;
   $("hKnop").disabled=true;
   const {error}=await sb.rpc("hm_maak_hoofd",{p_persoon:p.id});
   if(error){$("hKnop").disabled=false;return meld($("hMsg"),fout(error))}
   await laadFuncties();meld($("hMsg"),`${p.naam} is nu hoofdbeheerder.`,true);
 };
 $("hLijst").onclick=async e=>{
-  if(e.target.dataset.zelf!==undefined)return wisMijnAccount(e.target);
+  const weg=H.find(x=>x.user_id===e.target.dataset.account);if(weg)return wisAccount(weg,e.target);
   const h=H.find(x=>x.user_id===e.target.dataset.h);if(!h)return;
   const ik=h.email===ikMail;
   if(!confirm(ik?"Wil je zelf stoppen als hoofdbeheerder? Je account blijft bestaan, maar je kunt dit niet zelf terugdraaien.":`${h.naam||h.email} is dan geen hoofdbeheerder meer. Doorgaan?`))return;
@@ -139,14 +152,15 @@ $("hLijst").onclick=async e=>{
   if(ik)return location.replace("/");
   await laadFuncties();meld($("hMsg"),"Ingetrokken.",true);
 };
-async function wisMijnAccount(knop){
-  const ander=H.filter(h=>h.email!==ikMail).map(h=>h.naam||h.email).join(" en ");
-  const w=prompt(`Je verwijdert het inlogaccount ${ikMail}. Je kunt daar daarna niet meer mee inloggen en dit kun je niet terugdraaien. Leden, bedragen en records blijven staan. ${ander} ${H.length>2?"blijven":"blijft"} hoofdbeheerder; controleer eerst of inloggen daarmee lukt.\n\nTyp VERWIJDEREN om door te gaan.`);
+async function wisAccount(h,knop){
+  const ik=h.email===ikMail,ander=H.filter(x=>x!==h).map(x=>x.naam||x.email).join(" en ");
+  const w=prompt(`Je verwijdert het inlogaccount ${h.email}. ${ik?"Je kunt":"Die persoon kan"} daar daarna niet meer mee inloggen en dit kun je niet terugdraaien. Leden, bedragen en records blijven staan. ${ander} ${H.length>2?"blijven":"blijft"} hoofdbeheerder${ik?"; controleer eerst of inloggen daarmee lukt":""}.\n\nTyp VERWIJDEREN om door te gaan.`);
   if(w===null)return;
   if(w.trim().toUpperCase()!=="VERWIJDEREN")return meld($("hMsg"),"Er is niets verwijderd. Typ precies VERWIJDEREN.");
   knop.disabled=true;
-  const {error}=await sb.rpc("hm_wis_mijn_hoofdaccount");
-  if(error){knop.disabled=false;return meld($("hMsg"),fout(error))}
+  const {error}=await sb.rpc("hm_wis_hoofdaccount",{p_user:h.user_id});
+  if(error){knop.disabled=false;return meld($("hMsg"),error.code==="PGRST202"?"Voer eerst de nieuwste rollen.sql uit in Supabase.":fout(error))}
+  if(!ik){await laadFuncties();return meld($("hMsg"),"Het account is verwijderd.",true)}
   try{await sb.auth.signOut({scope:"local"})}catch(e){}
   try{Object.keys(localStorage).filter(k=>/^sb-.+-auth-token$/.test(k)||["hm-rol","hm-rechten","hm-actief"].includes(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
   location.replace("/");

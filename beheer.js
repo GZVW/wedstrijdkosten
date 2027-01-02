@@ -79,7 +79,7 @@ async function laadBasis(){
   if(venster==="personen"){ // B blijft null zolang functies.sql niet is uitgevoerd
     const [b,f,h]=await Promise.all([sb.from("hm_beheerders").select("persoon_id,functie_id"),sb.from("hm_functies").select("*").order("id"),R.hoofd?haalHoofden():{data:[]}]);
     B=b.error||f.error?null:new Map(b.data.map(x=>[x.persoon_id,x.functie_id]));F=f.data||[];
-    hoofdMails=new Set((h.data||[]).map(x=>x.email));if(R.hoofd)hoofdMails.add(ikMail);
+    H=h.data||[];hoofdMails=new Set(H.map(x=>x.email));if(R.hoofd)hoofdMails.add(ikMail);
     $("pRol").innerHTML=`<option value="">${esc(lidNaam())}</option>`+rollen().filter(magUitdelen).map(x=>`<option value="${x.id}">${esc(x.naam)}</option>`).join("");
     $("pBeheerVeld").hidden=!B||!mag("toekennen")||!!pId;
     $("pVerbergVeld").hidden=!kanVerbergen();
@@ -189,10 +189,12 @@ function magRolVan(p){const f=F.find(x=>x.id===B.get(p.id));return R.hoofd||(mag
 function rol(p){
   const k=mag("leden")?knoppen(p.id,"",mag("leden_weg")):"";
   if(!B)return k;
-  if(p.email&&hoofdMails.has(p.email))return ` <span class="status bh">Hoofdbeheerder</span>${k}`;
+  const hoofd=!!p.email&&hoofdMails.has(p.email);
+  if(hoofd&&!(R.hoofd&&H.some(h=>h.email===p.email)))return ` <span class="status bh">Hoofdbeheerder</span>${k}`;
   const r=B.get(p.id);
-  return (r?` <span class="status bh">${esc(naamF(r))}</span>`:"")
-    +(p.email&&magRolVan(p)?`<label class="rolkeuze">Rol <select data-rol="${p.id}"><option value="">${esc(lidNaam())}</option>${rollen().filter(magUitdelen).map(f=>`<option value="${f.id}" ${f.id===r?"selected":""}>${esc(f.naam)}</option>`).join("")}</select></label>`:"")+k;
+  const enige=hoofd&&H.length<2;
+  return (hoofd?' <span class="status bh">Hoofdbeheerder</span>':r?` <span class="status bh">${esc(naamF(r))}</span>`:"")
+    +(p.email&&magRolVan(p)?`<label class="rolkeuze">Rol <select data-rol="${p.id}" ${enige?"disabled":""}><option value="">${esc(lidNaam())}</option>${rollen().filter(magUitdelen).map(f=>`<option value="${f.id}" ${f.id===r&&!hoofd?"selected":""}>${esc(f.naam)}</option>`).join("")}${R.hoofd&&(hoofd||actief.has(p.email))?`<option value="hoofd" ${hoofd?"selected":""}>Hoofdbeheerder</option>`:""}</select></label>${enige?'<small class="enige">Enige hoofdbeheerder. Maak eerst een ander lid hoofdbeheerder, dan kun je dit wijzigen.</small>':""}`:"")+k;
 }
 const RNAAM={leden:"leden toevoegen en wijzigen",leden_mail:"mailadressen koppelen",leden_weg:"leden verwijderen",tijden:"tijden uit SwimRankings inlezen",bedragen_zien:"alle bedragen bekijken",aanvragen:"aanvragen goedkeuren",wedstrijden:"wedstrijden beheren",bedragen:"alle bedragen zien en wijzigen",records:"clubrecords beheren",backup:"een back-up met alle gegevens downloaden",rollen:"rollen en machtigingen aanpassen",toekennen:"leden een rol geven"};
 const magBeheer=(naam,email,id,f)=>{
@@ -204,8 +206,26 @@ async function zetBeheer(id,f){
   const t=sb.from("hm_beheerders"),{error}=await (f?t.upsert({persoon_id:id,functie_id:f}):t.delete().eq("persoon_id",id));
   return error;
 }
+const hoofdVraag=p=>{
+  const samen=P.filter(x=>x.email===p.email&&x.id!==p.id).map(x=>x.naam);
+  return confirm(`${p.naam} hoofdbeheerder maken? ${p.naam} kan dan alles wat jij kunt: alle gegevens wijzigen, rollen geven en intrekken, back-ups terugzetten, en ook jou als hoofdbeheerder weghalen.`+(samen.length?` Dit geldt voor iedereen die inlogt met ${p.email}, dus ook ${samen.join(" en ")}.`:""));
+};
+async function wisselHoofd(p,h,keuze){
+  const oud=h?"hoofd":B.get(p.id)||"",ik=p.email===ikMail,f=+keuze.value||null;
+  const ok=!h?hoofdVraag(p):confirm(`${ik?"Je bent":p.naam+" is"} dan geen hoofdbeheerder meer en krijgt de rol ${f?naamF(f):lidNaam()}.`+(ik?" Je kunt dit niet zelf terugdraaien.":"")+" Doorgaan?");
+  if(!ok){keuze.value=oud;return}
+  keuze.disabled=true;
+  // Eerst de nieuwe rol, want daarna kan iemand die zichzelf weghaalt dit niet meer
+  let fo=h?await zetBeheer(p.id,f):null;
+  if(!fo)fo=(await sb.rpc(h?"hm_wis_hoofd":"hm_maak_hoofd",h?{p_user:h.user_id}:{p_persoon:p.id})).error;
+  if(fo){keuze.disabled=false;keuze.value=oud;return alert(fout(fo))}
+  if(h&&ik)return location.replace("/");
+  await laadBasis();
+}
 $("pLijst").onchange=async e=>{
   const p=P.find(x=>x.id===+e.target.dataset.rol);if(!p)return;
+  const h=H.find(x=>x.email===p.email&&hoofdMails.has(x.email));
+  if(h||e.target.value==="hoofd")return wisselHoofd(p,h,e.target);
   const f=+e.target.value||null,oud=B.get(p.id)||"";
   const ok=f?magBeheer(p.naam,p.email,p.id,f):confirm(`${p.naam} de rol ${lidNaam()} geven? Alle beheerrechten vervallen. Het lid zelf en de ingevoerde bedragen blijven staan.`);
   if(!ok){e.target.value=oud;return}
