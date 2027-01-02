@@ -5,102 +5,122 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://rabtxqdboiwcjlzenorx.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Beheer GZVW</title>
-<meta name="theme-color" content="#0c2f55">
+<title>Beheer clubrecords</title>
 <link rel="icon" type="image/png" href="/favicon.png?v=2">
 <link rel="apple-touch-icon" href="/icon-192.png?v=2">
 <link rel="stylesheet" href="style.css">
-<style>.functie>summary{cursor:pointer;list-style:none;padding-right:26px;position:relative}.functie>summary::-webkit-details-marker{display:none}.functie>summary::after{content:"";position:absolute;right:4px;top:8px;width:9px;height:9px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}.functie[open]>summary::after{top:13px;transform:rotate(225deg)}.functie>summary b{font-size:1.05rem}.functie small,.hrij small{display:block;color:var(--muted);font-size:.86rem;font-weight:400;line-height:1.4;margin-top:3px}
-.functie[open]>summary{margin-bottom:12px}.box label.schuif{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0;padding:12px 0;border-top:1px solid var(--line);color:var(--text);font-size:1rem;cursor:pointer}.schuif input{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;padding:0;margin:0;border:0;border-radius:99px;background:#7b8791;position:relative;cursor:pointer;transition:background .15s}.schuif input::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .15s}.schuif input:checked{background:#1b7f4b}.schuif input:checked::after{transform:translateX(20px)}.schuif input:focus-visible{outline:3px solid #10bcf4;outline-offset:2px}.schuif input:disabled{opacity:.5}
-.groep{border-top:1px solid var(--line)}.groep>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;min-height:52px;padding-right:26px;position:relative}.groep>summary::-webkit-details-marker{display:none}.groep>summary b{flex:1}.groep>summary::after{content:"";position:absolute;right:4px;top:18px;width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}.groep[open]>summary::after{top:23px;transform:rotate(225deg)}.groep [data-tel]{font-size:.84rem;color:var(--muted)}.groep [data-tel].aan{color:#1b7f4b;font-weight:600}@media (prefers-color-scheme:dark){.groep [data-tel].aan{color:#7fdba6}}.groep[open]{padding-bottom:6px}.groep .schuif b{font-weight:600}.groep>summary:focus-visible,.functie>summary:focus-visible{outline:3px solid #10bcf4;outline-offset:3px;border-radius:6px}
-.box label.schuif.sub{padding-left:18px}.schuif.sub b{font-weight:600}
-.hrij.hoofd{display:block}.hrij.hoofd .small{justify-content:flex-start;margin-top:10px}.enige{display:block;color:var(--muted);font-size:.84rem;margin-top:6px}
-.uitlog{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--line)}#hTijd .uitlog{border-top:0;border-bottom:1px solid var(--line)}.box .uitlog label{margin:0;color:var(--text);font-size:1rem}.uitlog small{display:block;color:var(--muted);font-size:.86rem;margin-top:3px}.uitlog>span{flex:none;color:var(--muted)}.uitlog input{width:88px;padding:9px 10px;text-align:right}
-.groepje h3{margin:18px 4px 8px;font-size:1rem}.groepje:first-child h3{margin-top:4px}.groepje[hidden]{display:none}
-.hrij{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.hrij span{min-width:0}.hrij button{width:auto;flex:none}.hrij .small{margin:0;justify-content:flex-end;flex-wrap:wrap}#waarschuwing:not([hidden])~section .kaart{margin-top:0}.box label.vink{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:.95rem;color:var(--text)}.vink input{width:20px;height:20px;flex:none;padding:0}.rolkeuze{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:.88rem;color:var(--muted)}.rolkeuze select{width:auto;padding:7px 10px}.status.bh{background:#0c2f55;border-color:#0c2f55;color:#fff}.small{flex-wrap:wrap}#spondVak{margin-top:12px}#srUit .srij{border-top:1px solid var(--line);padding:11px 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center}#srUit .srij input{width:22px;height:22px;padding:0}#srUit .srij label{margin:0;color:var(--text);font-size:1rem}#srUit .srij select{grid-column:2;padding:8px 10px;font-size:.92rem}#srUit .srij small{color:var(--muted);display:block}#srUit h3{font-size:1rem;margin:20px 0 4px}#srUit .snel{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}#srUit .snel button{flex:1 1 140px}#srLijst,#srNieuw{margin-top:12px;max-height:440px;overflow-y:auto}#spond .srij{border-top:1px solid var(--line);padding:11px 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center}#spond .srij input[type=checkbox]{width:22px;height:22px;padding:0}#spond .srij select{grid-column:2;padding:8px 10px;font-size:.92rem}#spond .srij small{color:var(--muted)}#spond .srij.over select{border-color:#e9a800}#sLijst{margin-top:12px;max-height:420px;overflow-y:auto}#deelBalk{margin-bottom:10px}#deelBalk[hidden]{display:none}#deelBalk button{margin-top:8px}#aanvragen:not([hidden])~form.kaart{margin-top:0}.aanvraag{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}.aanvraag .let{margin:10px 0 0;padding:9px 12px;font-size:.88rem}#aanvragen summary{cursor:pointer;margin-top:14px;color:var(--muted)}</style>
+<style>
+#ledenLijst{margin-top:6px;max-height:232px;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+#ledenLijst[hidden]{display:none}
+#ledenLijst button{display:block;background:none;color:var(--text);text-align:left;border-radius:0;border-top:1px solid var(--line);padding:11px 14px;font-weight:500}
+#ledenLijst button:first-child{border-top:0}
+#ledenLijst button:hover,#ledenLijst button:focus-visible{background:rgba(16,163,196,.14);outline-offset:-3px}
+#naamHulp{color:var(--muted);font-size:.85rem;margin:5px 2px 0}
+.uitleg{color:var(--muted);font-size:.92rem;margin:6px 0 10px}#inMsg{margin-top:10px;font-weight:600;font-size:.92rem}#inMsg:empty{display:none}#inMsg.ok{color:#1b6e3f}#inMsg.fout{color:#c0392b}
+#inUit h3{font-size:1rem;margin:20px 0 4px}#inUit .ir{border-top:1px solid var(--line);padding:11px 0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+#inUit .ir input[type=checkbox]{width:22px;height:22px;padding:0;margin:0}#inUit .ir label{margin:0;color:var(--text);font-size:1rem}#inUit .ir small{display:block;color:var(--muted);font-size:.84rem}
+#inUit .ir input[type=text]{grid-column:2/-1;padding:9px 11px;font-size:.95rem}#inUit .ir b{font-variant-numeric:tabular-nums;text-align:right}#inUit .ir b s{display:block;font-weight:500;font-size:.84rem;color:var(--muted)}
+#inUit .mist{color:#a35c00}@media (prefers-color-scheme:dark){#inUit .mist{color:#ffc266}#inMsg.ok{color:#7fdba6}#inMsg.fout{color:#ff9a8f}}
+.inl{max-height:420px;overflow-y:auto;margin-top:8px}
+#vraag{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);padding:20px;width:min(440px,calc(100vw - 32px));box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#vraag::backdrop{background:rgba(5,15,28,.6)}
+#vraag h2{margin:0 0 4px;font-size:1.15rem}
+#vraag .wat{color:var(--muted);font-size:.92rem;margin:0 0 12px}
+.verg{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:8px;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.verg small{display:block;color:var(--muted);font-size:.8rem}.verg b{font-size:1.2rem;font-variant-numeric:tabular-nums;white-space:nowrap}.verg>div{min-width:0;overflow-wrap:anywhere}
+.verg.nw{border-color:var(--aqua);border-width:2px}
+.let{background:#fff3d6;color:#5b3d00;border:1px solid #e9a800;border-radius:12px;padding:10px 14px;margin:12px 0 0;font-size:.9rem}
+#vraag .knop{display:grid;gap:8px;margin-top:16px}
+#dubbel{margin:0 0 10px}#dubbel button{margin-top:8px}#dubbel[hidden]{display:none}
+.dub{display:inline-block;background:#e9a800;color:#241a00;border-radius:99px;font-size:.72rem;font-weight:700;padding:2px 9px;margin-top:4px}
+#recVak{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);padding:20px;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#recVak::backdrop{background:rgba(5,15,28,.6)}#recVak h2{margin:0 0 4px;font-size:1.2rem;outline:none}#recVak label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}#verwijder{margin-top:18px}#verwijder[hidden]{display:none}
+.boven{margin:12px 0}#klaarMsg{color:#1b6e3f;font-weight:600;margin:10px 4px 0}#klaarMsg:empty{display:none}#aantal{color:var(--muted);font-size:.9rem;margin:12px 4px 0}#aantal:empty{display:none}
+#inVak summary{cursor:pointer;font-weight:600}#inVak[open] summary{margin-bottom:6px}
+.rij{width:100%;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--text);text-align:left;font-weight:400}.rij .mid,.rij .slag,.rij .wie{display:block}.rij .mid{min-width:0;overflow-wrap:anywhere}.rij .wie{display:flex}.rij:hover{background:rgba(16,163,196,.1)}.rij:focus-visible{outline-offset:-3px}.rij.net{background:rgba(46,139,87,.2)}
+@media (prefers-color-scheme:dark){#klaarMsg{color:#7fdba6}}
+</style>
 </head>
 <body>
-<header><h1 id="titel">Beheer</h1><a href="/">← Home</a></header>
+<header><h1>Records</h1><a href="index.html">← Terug naar records</a></header>
 <main>
-  <form id="loginBox" class="box kaart" hidden>
-    <strong>Inloggen als beheerder</strong>
-    <label for="email">Mailadres</label><input id="email" type="email" autocomplete="username" required>
-    <label for="ww">Wachtwoord</label><input id="ww" type="password" autocomplete="current-password" required>
-    <div class="actions"><button>Inloggen</button></div>
-    <div id="loginMsg" class="err" role="status"></div>
-  </form>
+  <div id="loginBox" class="box">
+    <label>E-mail</label><input id="email" type="email" autocomplete="username">
+    <label>Wachtwoord</label><input id="ww" type="password" autocomplete="current-password">
+    <div class="actions"><button id="loginKnop">Inloggen</button></div>
+    <div id="loginMsg" class="err"></div>
+  </div>
 
-  <div id="beheer" hidden>
-    <div id="waarschuwing" class="let kaart" hidden></div>
-
-    <section id="t-bedragen" hidden>
-      <div class="box kaart">
-        <div class="seg" id="hoe"><button data-h="w" class="on">Per wedstrijd</button><button data-h="p">Per persoon</button></div>
-        <label for="keuze" id="keuzeLbl">Wedstrijd</label><select id="keuze"></select>
-        <div id="spondVak"><button type="button" class="sec" id="spondKnop">Deelnemers uit Spond inlezen</button><input id="spondBestand" type="file" accept=".xlsx,.csv" hidden><div id="spondMsg" role="status"></div></div>
+  <div id="beheer" style="display:none">
+    <nav class="bar" aria-label="Filters">
+      <div class="menu-row">
+        <div class="field">
+          <span class="lbl">Geslacht</span>
+          <div class="seg" id="segSex">
+            <button type="button" data-sex="" class="on">Iedereen</button><button type="button" data-sex="v">Meisjes / Dames</button><button type="button" data-sex="m">Jongens / Heren</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="lbl">Baan</span>
+          <div class="seg" id="segBaan">
+            <button type="button" data-baan="" class="on">Alle</button><button type="button" data-baan="25m">25m</button><button type="button" data-baan="50m">50m</button>
+          </div>
+        </div>
       </div>
-      <div id="spond" class="box" hidden></div>
-      <div id="deelBalk" class="let" hidden></div>
-      <input id="zoek" type="search" placeholder="Zoeken..." aria-label="Zoeken" style="margin-bottom:10px">
-      <div id="invoer"></div>
-      <div id="balk" class="balk" hidden><div id="bedragMsg" role="status"></div><div><small>Totaal</small><b id="balkTot"></b></div><button id="bewaar">Opslaan</button></div>
-    </section>
-
-    <section id="t-wedstrijden" hidden>
-      <form class="box kaart" id="wForm">
-        <strong id="wTitel">Nieuwe wedstrijd</strong>
-        <label for="wNaam">Naam</label><input id="wNaam" required placeholder="bijv. Zuyderzee Circuit 1">
-        <div class="row2"><div><label for="wDatum">Datum</label><input id="wDatum" type="date" required></div>
-        <div><label for="wPlaats">Plaats</label><input id="wPlaats"></div></div>
-        <div id="wSpondVeld" hidden><label for="wSpond">Link naar Spond (mag leeg)</label><input id="wSpond" type="url" placeholder="https://spond.com/..." autocomplete="off"></div>
-        <div class="actions"><button>Opslaan</button><button type="button" class="sec" id="wAnnuleer" hidden>Annuleren</button></div>
-        <div id="wMsg" role="status"></div>
-      </form>
-      <div id="wLijst"></div>
-    </section>
-
-    <section id="t-personen" hidden>
-      <div id="aanvragen" class="box kaart" hidden></div>
-      <form class="box kaart" id="pForm">
-        <strong id="pTitel">Nieuw lid</strong>
-        <label for="pNaam">Naam</label><input id="pNaam" required autocomplete="off">
-        <label for="pEmail">Mailadres</label><input id="pEmail" type="email" autocomplete="off" placeholder="mag je later invullen">
-        <div id="pBeheerVeld" hidden><label for="pRol">Rol</label><select id="pRol"></select></div>
-        <label id="pVerbergVeld" class="vink" hidden><input id="pVerberg" type="checkbox"> Niet tonen in keuzelijsten</label>
-        <div class="actions"><button>Opslaan</button><button type="button" class="sec" id="pAnnuleer" hidden>Annuleren</button></div>
-        <div id="pMsg" role="status"></div>
-      </form>
-      <div class="box" id="srVak"><strong>Tijden uit SwimRankings</strong>
-        <p class="who" style="margin:6px 0 10px">Kies de Excel-lijsten van de club (dames en heren, 25 en 50 meter). Je mag er meer tegelijk kiezen.</p>
-        <button type="button" class="sec" id="srKnop">Lijsten kiezen</button><input id="srBestand" type="file" accept=".xlsx" multiple hidden>
-        <div id="srMsg" role="status"></div><div id="srUit"></div></div>
-      <div id="pLijst"></div>
-    </section>
-
-    <section id="t-functies" hidden>
-      <div class="box kaart"><p class="who" style="margin:0">Tik op een rol om de machtigingen aan of uit te zetten. <span id="fLeden">Wie een rol krijgt, kies je bij <a href="?v=personen" style="color:inherit">Leden</a>.</span></p></div>
-      <details class="box functie" id="hVak"><summary><b>Hoofdbeheerders</b><small id="hSam"></small><small>Tik hier om iemand aan te wijzen of weg te halen</small></summary>
-        <p class="who" style="margin:6px 0 4px">Een hoofdbeheerder kan alles, ook rollen en machtigingen aanpassen en een back-up terugzetten. Er blijft altijd minstens één hoofdbeheerder over.</p>
-        <div id="hLijst"></div><div id="hTijd"></div>
-        <label for="hKies">Nog een hoofdbeheerder aanwijzen</label><select id="hKies"></select>
-        <div class="actions"><button type="button" class="sec" id="hKnop" disabled>Hoofdbeheerder maken</button></div><div id="hMsg" role="status"></div>
-      </details>
-      <div id="fLijst"></div>
-      <details class="box functie" id="fNieuw"><summary><b>Nieuwe rol toevoegen</b></summary>
-        <form id="fForm"><label for="fNaam" style="margin-top:0">Naam</label><input id="fNaam" required minlength="2" maxlength="40" autocomplete="off" placeholder="bijv. Penningmeester">
-        <div class="actions"><button>Toevoegen</button></div><div id="fMsg" role="status"></div></form>
-      </details>
-    </section>
-
+      <div class="field">
+        <span class="lbl">Categorie</span>
+        <div class="chips" id="chipCat"></div>
+      </div>
+      <div class="two">
+        <input id="zoek" type="search" placeholder="Zoek op naam, afstand..." aria-label="Zoeken">
+        <select id="fSlag" aria-label="Slag"><option value="">Alle slagen</option></select>
+      </div>
+      <button type="button" id="reset" class="sec reset" style="display:none">✕ Filters wissen</button>
+    </nav>
+    <div class="boven"><button type="button" id="nieuw">+ Nieuw record</button><div id="klaarMsg" role="status"></div></div>
+    <details class="box" id="inVak"><summary>Records uit SwimRankings inlezen</summary>
+      <p class="uitleg">Kies de ranglijsten van de club per leeftijd. Je mag ze allemaal tegelijk kiezen. Je ziet eerst wat er verandert.</p>
+      <button type="button" class="sec" id="inKnop">Lijsten kiezen</button><input id="inBestand" type="file" accept=".xlsx" multiple hidden>
+      <div id="inMsg" role="status"></div><div id="inUit"></div></details>
+    <div id="dubbel" class="let" hidden></div>
+    <p id="aantal"></p>
+    <div id="lijst"></div>
+    <dialog id="recVak" aria-labelledby="formTitel">
+      <h2 id="formTitel" tabindex="-1">Nieuw record</h2>
+      <label for="categorie">Categorie</label>
+      <input id="categorie" list="catLijst" placeholder="bijv. Heren Senioren">
+      <datalist id="catLijst"></datalist>
+      <div class="row2">
+        <div><label for="baan">Baan</label><select id="baan"><option>25m</option><option>50m</option></select></div>
+        <div><label for="afstand">Afstand (m)</label><input id="afstand" type="number" inputmode="numeric" placeholder="100"></div>
+      </div>
+      <label for="slag">Slag</label>
+      <select id="slag">
+        <option>Vrije slag</option><option>Rugslag</option><option>Schoolslag</option>
+        <option>Vlinderslag</option><option>Wisselslag</option>
+        <option>Vrije slag estafette</option><option>Wisselslag estafette</option>
+      </select>
+      <div id="naamVak"><label for="naam">Naam</label><input id="naam" autocomplete="off" placeholder="Kies een lid of typ zelf een naam">
+      <div id="ledenLijst" hidden></div><div id="naamHulp" hidden>Estafette: kies de zwemmers na elkaar.</div></div>
+      <div class="row2">
+        <div><label for="tijd">Tijd (m:ss.hh)</label><input id="tijd" placeholder="1:02.35"></div>
+        <div><label for="datum">Datum</label><input id="datum" type="date"></div>
+      </div>
+      <label for="plaats">Plaats</label><input id="plaats">
+      <div class="actions">
+        <button id="opslaan">Opslaan</button>
+        <button type="button" id="annuleer" class="sec">Annuleren</button>
+      </div>
+      <div id="formMsg"></div>
+      <button type="button" id="verwijder" class="del" hidden>Record verwijderen</button>
+    </dialog>
   </div>
 </main>
-<script src="supabase.js"></script>
+<dialog id="vraag" aria-labelledby="vraagTitel"></dialog>
+<script src="/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js"></script>
-<script src="functies.js?v=8"></script>
-<script src="beheer.js?v=10"></script>
-<script src="spond.js?v=4"></script>
-<script src="swimrankings.js?v=2"></script>
+<script src="beheer.js?v=5"></script>
+<script src="inlezen.js?v=1"></script>
 <script src="/menu.js?v=10"></script>
 </body>
 </html>
