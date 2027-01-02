@@ -113,7 +113,9 @@ function toonSpond(){
   vink();$("spond").scrollIntoView({behavior:"smooth",block:"start"});
 }
 const rijVan=i=>$("spond").querySelector(`[data-i="${i}"]`);
-function vink(){S.personen.forEach((p,i)=>{const v=S.kolom<0?"":p.rij[S.kolom]||"";rijVan(i).querySelector("input").checked=S.kolom<0||isJa(v);rijVan(i).querySelector("small").textContent=v});telSpond()}
+function vink(){S.personen.forEach((p,i)=>{const v=S.kolom<0?"":p.rij[S.kolom]||"";rijVan(i).querySelector("input").checked=S.kolom<0||isJa(v);rijVan(i).querySelector("small").textContent=v});
+  // Wie meedoet bovenaan. Niet bij elk los vinkje, anders verspringt de lijst onder je vinger.
+  const l=$("sLijst"),r=[...l.children];r.sort((a,b)=>a.dataset.i-b.dataset.i);r.filter(x=>x.querySelector("input").checked).concat(r.filter(x=>!x.querySelector("input").checked)).forEach(x=>l.append(x));telSpond()}
 function gekozen(){return S.personen.map((p,i)=>({p,aan:rijVan(i).querySelector("input").checked,k:rijVan(i).querySelector("select").value}))}
 function telSpond(){
   const g=gekozen(),a=g.filter(x=>x.aan&&x.k).length,over=g.filter(x=>x.aan&&!x.k).length;
@@ -137,7 +139,7 @@ $("spond").onclick=async e=>{
     if(error){e.target.disabled=false;return meld($("sMsg"),fout(error))}
     data.forEach(x=>ids.add(x.id));
   }
-  try{sessionStorage.setItem("wk-deel-"+wid,JSON.stringify([...ids]))}catch(e){}
+  try{localStorage.setItem("wk-deel-"+wid,JSON.stringify([...ids]))}catch(e){}
   $("spond").hidden=true;S=null;wijz.clear();
   if(nieuw.length)await laadBasis();
   await laadBedragen();

@@ -95,10 +95,10 @@ async function laadBasis(){
 }
 
 /* ---- Bedragen ---- */
-// Deelnemers uit Spond bij de gekozen wedstrijd; blijft bewaard zolang dit tabblad open is
+// Deelnemers uit Spond bij de gekozen wedstrijd; blijft op dit toestel bewaard (alleen nummers, geen namen)
 let deel=new Set(),alleenDeel=false;
 function leesDeel(){
-  deel=new Set();if(hoe==="w")try{deel=new Set(JSON.parse(sessionStorage.getItem("wk-deel-"+keuze.w)||"[]"))}catch(e){}
+  deel=new Set();if(hoe==="w")try{deel=new Set(JSON.parse(localStorage.getItem("wk-deel-"+keuze.w)||"[]"))}catch(e){}
   alleenDeel=deel.size>0;$("spondVak").hidden=hoe!=="w"||!mag("bedragen");if(hoe!=="w")$("spond").hidden=true;$("deelBalk").hidden=true;
 }
 function toonDeel(){
@@ -133,12 +133,17 @@ async function laadBedragen(){
     if(v!==vraag)return;
     r.forEach(x=>stand.set(x[ander],{b:Number(x.bedrag).toFixed(2).replace(".",","),o:x.opmerking||""}));
   }catch(e){if(v===vraag)$("invoer").innerHTML=`<div class="msg">${esc(fout(e))}</div>`;return}
-  $("invoer").innerHTML='<div class="list">'+(hoe==="w"?P.filter(p=>!p.verborgen||stand.has(p.id)).map(p=>[p.id,p.naam,""]):W.map(w=>[w.id,w.naam,datumNL(w.datum)+(w.plaats?", "+w.plaats:"")])).map(([id,n,s])=>{
+  const rijen=(hoe==="w"?P.filter(p=>!p.verborgen||stand.has(p.id)).map(p=>[p.id,p.naam,""]):W.map(w=>[w.id,w.naam,datumNL(w.datum)+(w.plaats?", "+w.plaats:"")]));
+  // Per wedstrijd: wie meedoet of al een bedrag heeft bovenaan, de andere leden eronder
+  const boven=r=>hoe==="w"&&(deel.has(r[0])||stand.has(r[0])),top=rijen.filter(boven),rest=rijen.filter(r=>!boven(r));
+  const blok=(l,kop)=>!l.length?"":`<section class="groepje">${kop?`<h3>${kop}</h3>`:""}<div class="list">${l.map(rijHtml).join("")}</div></section>`;
+  $("invoer").innerHTML=blok(top,`Deelnemers (${top.length})`)+blok(rest,top.length?"Andere leden":"");
+  function rijHtml([id,n,s]){
     const x=stand.get(id)||{b:"",o:""};
     return `<div class="inv" data-id="${id}" data-z="${esc((n+" "+s).toLowerCase())}"><div class="naam"><div class="slag">${esc(n)}</div>${s?`<div class="wie">${esc(s)}</div>`:""}
       <button type="button" class="link" data-op ${x.o?"hidden":""}>+ opmerking</button></div>
       <div class="eur"><span>€</span><input data-b inputmode="decimal" enterkeyhint="next" placeholder="0,00" value="${esc(x.b)}" aria-label="Bedrag ${esc(n)}"></div>
-      <input data-o class="opm" placeholder="bijv. startgeld en vervoer" value="${esc(x.o)}" aria-label="Opmerking ${esc(n)}" ${x.o?"":"hidden"}></div>`}).join("")+"</div>";
+      <input data-o class="opm" placeholder="bijv. startgeld en vervoer" value="${esc(x.o)}" aria-label="Opmerking ${esc(n)}" ${x.o?"":"hidden"}></div>`}
   if(!mag("bedragen")){ // alleen bekijken
     $("invoer").querySelectorAll("input").forEach(x=>x.disabled=true);$("invoer").querySelectorAll("[data-op]").forEach(x=>x.hidden=true);$("bewaar").hidden=true;
   }
@@ -150,7 +155,10 @@ function tel(){
   $("balkTot").textContent=euro(s);
   $("bewaar").disabled=!wijz.size;$("bewaar").textContent=wijz.size?`${wijz.size} ${wijz.size===1?"wijziging":"wijzigingen"} opslaan`:"Alles opgeslagen";
 }
-function filter(){const q=$("zoek").value.toLowerCase().trim();document.querySelectorAll("#invoer .inv").forEach(r=>r.hidden=(!!q&&!r.dataset.z.includes(q))||(!q&&alleenDeel&&!deel.has(+r.dataset.id)&&!r.querySelector("[data-b]").value.trim()))}
+function filter(){
+  const q=$("zoek").value.toLowerCase().trim();document.querySelectorAll("#invoer .inv").forEach(r=>r.hidden=(!!q&&!r.dataset.z.includes(q))||(!q&&alleenDeel&&!deel.has(+r.dataset.id)&&!r.querySelector("[data-b]").value.trim()));
+  document.querySelectorAll("#invoer .groepje").forEach(g=>g.hidden=!g.querySelector(".inv:not([hidden])"));
+}
 $("zoek").oninput=filter;
 $("invoer").oninput=e=>{
   const r=e.target.closest(".inv"),id=+r.dataset.id,b=r.querySelector("[data-b]").value.trim(),o=r.querySelector("[data-o]").value.trim(),x=stand.get(id)||{b:"",o:""};
